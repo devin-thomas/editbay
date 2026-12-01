@@ -25,7 +25,7 @@ The Python tools declare dependencies inline. Run them with `uv run tools/<tool>
 
 Brief → intake → transcript → rough cut → beat sheet → motion and sound → verification → delivery.
 
-The collection also includes reference-to-style, app capture, narration, music-promo patterns, and a retrospective workflow. [Design](docs/DESIGN.md) describes the file contracts. [Provider guidance](docs/PROVIDERS.md) explains local and opt-in paid routes.
+The collection also includes shot grammar (cinematic-grammar), bounded blind critic rounds (film-critic), a rights-gated short-form clip pipeline, reference-to-style, app capture, narration, music-promo patterns, and a retrospective workflow. [Design](docs/DESIGN.md) describes the file contracts. [Provider guidance](docs/PROVIDERS.md) explains local and opt-in paid routes.
 
 [Examples](docs/EXAMPLES.md) explains how to make a neutral first project.
 
@@ -34,6 +34,7 @@ The collection also includes reference-to-style, app capture, narration, music-p
 ```bash
 python3 scripts/check_public.py --verify-manifest
 python3 scripts/validate.py
+python3 -m unittest discover -s tests
 cd mcp
 npm ci
 npm run check

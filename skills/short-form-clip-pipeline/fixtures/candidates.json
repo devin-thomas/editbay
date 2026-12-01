@@ -1,0 +1,291 @@
+[
+ {
+  "id": "C-001",
+  "title": "Fly-through of a sample kitchen (own render)",
+  "source_type": "own",
+  "credit": "@your_handle",
+  "age_hours": 3,
+  "subject_verified": true,
+  "pages_already_posted": 0,
+  "edits": [
+   "hook",
+   "captions",
+   "reframe"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": true,
+   "no_watermark": true,
+   "no_chat_overlay": true,
+   "end_frames_clean": true
+  },
+  "content_flags": []
+ },
+ {
+  "id": "C-002",
+  "title": "Streamer funny moment (written consent on file)",
+  "source_type": "creator_consent",
+  "credit": "@sample_streamer",
+  "age_hours": 9,
+  "subject_verified": true,
+  "pages_already_posted": 1,
+  "edits": [
+   "flashback",
+   "facecam",
+   "captions"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": true,
+   "no_watermark": true,
+   "no_chat_overlay": true,
+   "end_frames_clean": true
+  },
+  "content_flags": [],
+  "consent_ref": "DM-2026-11-18 screenshot, creator okayed clipping"
+ },
+ {
+  "id": "C-003",
+  "title": "Own Mario marathon moment with live commentary (own gameplay)",
+  "source_type": "own",
+  "credit": "@your_handle",
+  "age_hours": 4,
+  "subject_verified": true,
+  "pages_already_posted": 0,
+  "edits": [
+   "commentary",
+   "facecam",
+   "captions"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": true,
+   "no_watermark": true,
+   "no_chat_overlay": true,
+   "end_frames_clean": true
+  },
+  "content_flags": [],
+  "game_footage": true,
+  "monetized": true,
+  "publisher_policy": "permits_monetization",
+  "publisher_policy_url": "https://www.nintendo.co.jp/networkservice_guideline/en/index.html",
+  "policy_read_on": "2026-11-20"
+ },
+ {
+  "id": "C-004",
+  "title": "Clip of a streamer from a funded campaign (brief supplies the footage)",
+  "source_type": "campaign",
+  "credit": "@sample_streamer",
+  "age_hours": 4,
+  "subject_verified": true,
+  "pages_already_posted": 0,
+  "edits": [
+   "flashback",
+   "captions"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": true,
+   "no_watermark": true,
+   "no_chat_overlay": true,
+   "end_frames_clean": true
+  },
+  "content_flags": [],
+  "campaign_ref": "campaign:sample-brief-2026-11-20",
+  "campaign_footage_authorized": true,
+  "campaign_rules_checked": true
+ },
+ {
+  "id": "C-005",
+  "title": "Own GTA gameplay with commentary, monetized",
+  "source_type": "own",
+  "credit": "@your_handle",
+  "age_hours": 4,
+  "subject_verified": true,
+  "pages_already_posted": 0,
+  "edits": [
+   "commentary",
+   "zoom"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": true,
+   "no_watermark": true,
+   "no_chat_overlay": true,
+   "end_frames_clean": true
+  },
+  "content_flags": [],
+  "game_footage": true,
+  "monetized": true,
+  "publisher_policy": "non_commercial_only",
+  "publisher_policy_url": "https://support.rockstargames.com/articles/7bNaeoMFTV0iUDGhStTXvz/policy-on-posting-copyrighted-rockstar-games-material",
+  "policy_read_on": "2026-11-20"
+ },
+ {
+  "id": "C-006",
+  "title": "Popular streamer clip, no permission and no campaign",
+  "source_type": "third_party_stream",
+  "credit": "@someone",
+  "age_hours": 5,
+  "subject_verified": true,
+  "pages_already_posted": 0,
+  "edits": [
+   "hook",
+   "captions"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": true,
+   "no_watermark": true,
+   "no_chat_overlay": true,
+   "end_frames_clean": true
+  },
+  "content_flags": []
+ },
+ {
+  "id": "C-007",
+  "title": "Clip already on twenty pages",
+  "source_type": "own",
+  "credit": "@your_handle",
+  "age_hours": 2,
+  "subject_verified": true,
+  "pages_already_posted": 20,
+  "edits": [
+   "hook"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": true,
+   "no_watermark": true,
+   "no_chat_overlay": true,
+   "end_frames_clean": true
+  },
+  "content_flags": []
+ },
+ {
+  "id": "C-008",
+  "title": "Right title, wrong game (no proof frame)",
+  "source_type": "own",
+  "credit": "@your_handle",
+  "age_hours": 4,
+  "subject_verified": false,
+  "pages_already_posted": 0,
+  "edits": [
+   "zoom"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": true,
+   "no_watermark": true,
+   "no_chat_overlay": true,
+   "end_frames_clean": true
+  },
+  "content_flags": []
+ },
+ {
+  "id": "C-009",
+  "title": "Old clip, two days",
+  "source_type": "own",
+  "credit": "@your_handle",
+  "age_hours": 49,
+  "subject_verified": true,
+  "pages_already_posted": 0,
+  "edits": [
+   "zoom"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": true,
+   "no_watermark": true,
+   "no_chat_overlay": true,
+   "end_frames_clean": true
+  },
+  "content_flags": []
+ },
+ {
+  "id": "C-010",
+  "title": "Reposted with captions only, chat box visible",
+  "source_type": "own",
+  "credit": "@your_handle",
+  "age_hours": 6,
+  "subject_verified": true,
+  "pages_already_posted": 0,
+  "edits": [
+   "captions"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": false,
+   "no_watermark": true,
+   "no_chat_overlay": false,
+   "end_frames_clean": true
+  },
+  "content_flags": []
+ },
+ {
+  "id": "C-011",
+  "title": "Story ending spoiler",
+  "source_type": "own",
+  "credit": "@your_handle",
+  "age_hours": 6,
+  "subject_verified": true,
+  "pages_already_posted": 0,
+  "edits": [
+   "hook"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": true,
+   "no_watermark": true,
+   "no_chat_overlay": true,
+   "end_frames_clean": true
+  },
+  "content_flags": [
+   "spoiler_ending"
+  ]
+ },
+ {
+  "id": "C-012",
+  "title": "Own game clip, publisher policy never looked up",
+  "source_type": "own",
+  "credit": "@your_handle",
+  "age_hours": 4,
+  "subject_verified": true,
+  "pages_already_posted": 0,
+  "edits": [
+   "commentary"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": true,
+   "no_watermark": true,
+   "no_chat_overlay": true,
+   "end_frames_clean": true
+  },
+  "content_flags": [],
+  "game_footage": true,
+  "monetized": true
+ },
+ {
+  "id": "C-013",
+  "title": "40-second clip aimed at TikTok Creator Rewards",
+  "source_type": "own",
+  "credit": "@your_handle",
+  "age_hours": 4,
+  "subject_verified": true,
+  "pages_already_posted": 0,
+  "edits": [
+   "commentary"
+  ],
+  "qa": {
+   "hook": true,
+   "payoff": true,
+   "no_watermark": true,
+   "no_chat_overlay": true,
+   "end_frames_clean": true
+  },
+  "content_flags": [],
+  "program": "tiktok_creator_rewards",
+  "duration_s": 40
+ }
+]
