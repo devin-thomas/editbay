@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cinematic Grammar"
+  short_description: "Turn a mood into named shots, then a build or video prompt"
+  default_prompt: "Use $editbay:cinematic-grammar to turn the mood of each beat into named shot choices and a HyperFrames build pointer or video-model prompt."

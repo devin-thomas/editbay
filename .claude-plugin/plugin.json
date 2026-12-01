@@ -1,7 +1,7 @@
 {
   "name": "editbay",
-  "version": "1.0.1",
-  "description": "Agent skills for editing and making videos with a coding agent, built on HyperFrames: transcribe, cut, plan the beats, build, verify, deliver; plus reference-to-style and skill retros.",
+  "version": "1.1.0",
+  "description": "Agent skills for editing and making videos with a coding agent, built on HyperFrames: transcribe, cut, plan the beats, build, verify, deliver; plus film grammar, blind critic rounds, a gated short-form clip pipeline, reference-to-style and skill retros.",
   "author": {
     "name": "Devin Thomas",
     "url": "https://starter.uppercut-labs.com"
@@ -18,7 +18,11 @@
     "music",
     "trailer",
     "ident",
-    "app-capture"
+    "app-capture",
+    "film-grammar",
+    "critic",
+    "short-form",
+    "clips"
   ],
   "skills": [
     "./skills/video-director",
@@ -29,9 +33,12 @@
     "./skills/beat-sheet",
     "./skills/broll-sourcing",
     "./skills/sound-bed",
+    "./skills/cinematic-grammar",
     "./skills/motion-build",
     "./skills/render-verify",
+    "./skills/film-critic",
     "./skills/delivery-pack",
+    "./skills/short-form-clip-pipeline",
     "./skills/reference-to-style",
     "./skills/style-music-promo",
     "./skills/app-capture",

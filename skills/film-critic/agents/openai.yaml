@@ -1,0 +1,4 @@
+interface:
+  display_name: "Film Critic"
+  short_description: "Bounded blind critic rounds on a rendered video"
+  default_prompt: "Use $editbay:film-critic to run a blind critic review round on this render and fix only the reproduced P0 problems."

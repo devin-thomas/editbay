@@ -1,0 +1,4 @@
+interface:
+  display_name: "Short-Form Clip Pipeline"
+  short_description: "Gate, approve and monitor a clip-to-post pipeline"
+  default_prompt: "Use $editbay:short-form-clip-pipeline to check whether this clip pipeline is worth running, gate the candidate clips, and report post health."

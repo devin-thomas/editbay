@@ -44,8 +44,8 @@ Write the bounds into `EDIT.md` beside the goal, before any render:
 - **Stop time.** The creator's time budget as a clock time. At that time, deliver what is kept and list what is
   open. More work needs the creator's say.
 - **Render budget.** How many full renders the run may make. Default 3: a draft and two repairs.
-- **Review rounds.** At most three critic or review rounds. Only a reproduced defect (broken, false, unreadable,
-  failing a measured gate) sends the work back. Taste notes go to `HUMAN_QUEUE.md`.
+- **Review rounds.** At most three critic or review rounds (film-critic enforces them with `critic_gate.py`). Only a
+  reproduced defect (broken, false, unreadable, failing a measured gate) sends the work back. Taste notes go to `HUMAN_QUEUE.md`.
 - **Order.** Deliver first. Once a master is handed to delivery-pack, or anything is being built from it, it is
   frozen until every output from it is finished.
 
