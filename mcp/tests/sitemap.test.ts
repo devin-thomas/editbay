@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:net";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -34,6 +35,78 @@ function sitemapLocs(xml: string): string[] {
   return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match: RegExpMatchArray): string => match[1] ?? "");
 }
 
+async function freePort(): Promise<number> {
+  return await new Promise((resolve, reject) => {
+    const server = createServer();
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (address === null || typeof address === "string") {
+        server.close();
+        reject(new Error("Expected a TCP port"));
+        return;
+      }
+      const port: number = address.port;
+      server.close((error) => error ? reject(error) : resolve(port));
+    });
+    server.on("error", reject);
+  });
+}
+
+async function waitForSitemap(origin: string, timeoutMs: number): Promise<void> {
+  const deadline: number = Date.now() + timeoutMs;
+  let lastError: unknown;
+  while (Date.now() < deadline) {
+    try {
+      const response: Response = await fetch(`${origin}/sitemap.xml`);
+      if (response.ok) return;
+      lastError = new Error(`sitemap status ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  throw lastError instanceof Error ? lastError : new Error("Preview did not serve /sitemap.xml");
+}
+
+async function withPreview(run: (origin: string) => Promise<void>): Promise<void> {
+  const configured: string | undefined = process.env["EDITBAY_BASE_URL"];
+  if (configured) {
+    await run(new URL(configured).origin);
+    return;
+  }
+  const port: number = await freePort();
+  const origin: string = `http://127.0.0.1:${port}`;
+  const mcpRoot: string = fileURLToPath(new URL("../", import.meta.url));
+  const wrangler: string = join(mcpRoot, "node_modules/.bin/wrangler");
+  const child: ChildProcess = spawn(wrangler, ["dev", "--ip", "127.0.0.1", "--port", String(port)], {
+    cwd: mcpRoot,
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: process.env,
+  });
+  let output: string = "";
+  child.stdout?.on("data", (chunk: Buffer) => { output += chunk.toString("utf8"); });
+  child.stderr?.on("data", (chunk: Buffer) => { output += chunk.toString("utf8"); });
+  try {
+    await waitForSitemap(origin, 30000);
+    await run(origin);
+  } catch (error) {
+    throw new Error(`${error instanceof Error ? error.message : String(error)}\n${output}`);
+  } finally {
+    if (child.pid !== undefined) {
+      try { process.kill(-child.pid, "SIGTERM"); }
+      catch { child.kill("SIGTERM"); }
+    }
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    if (child.pid !== undefined) {
+      try { process.kill(-child.pid, "SIGKILL"); }
+      catch { /* already stopped */ }
+    }
+  }
+}
+
 function parseSitemap(xml: string): { root: string; xmlns: string; locs: string[] } {
   const parsed: string = execFileSync("python3", ["-c", `
 import json, sys, xml.etree.ElementTree as ET
@@ -44,7 +117,7 @@ if tag.startswith("{"):
     ns, tag = tag[1:].split("}", 1)
 locs = [node.text or "" for node in root.findall(f".//{{{ns}}}loc" if ns else ".//loc")]
 json.dump({"root": tag, "xmlns": ns, "locs": locs}, sys.stdout)
-`], { encoding: "utf8", input: xml });
+`], { encoding: "utf8", input: xml, stdio: ["pipe", "pipe", "pipe"] });
   return JSON.parse(parsed) as { root: string; xmlns: string; locs: string[] };
 }
 
@@ -70,6 +143,10 @@ test("sitemap.xml is a valid urlset of canonical public HTML routes", (): void =
   }
 });
 
+test("malformed sitemap XML is rejected", (): void => {
+  assert.throws(() => parseSitemap("<urlset><url><loc>https://editbay.uppercut-labs.com/</loc></url>"));
+});
+
 test("robots.txt keeps existing rules and points at the sitemap", (): void => {
   const robots: string = readFileSync(robotsPath, "utf8");
   assert.match(robots, /^User-agent: \*\nAllow: \/\n/m);
@@ -89,25 +166,30 @@ test("public HTML pages stay indexable and sitemap Content-Type is declared", ()
   assert.match(headers, /\/sitemap\.xml\n {2}Content-Type: application\/xml; charset=utf-8/);
 });
 
-test("preview serves sitemap.xml and robots.txt when EDITBAY_BASE_URL is set", { skip: process.env["EDITBAY_BASE_URL"] === undefined }, async (): Promise<void> => {
-  const origin: string = new URL(process.env["EDITBAY_BASE_URL"] ?? "").origin;
-  const sitemapResponse: Response = await fetch(`${origin}/sitemap.xml`);
-  assert.equal(sitemapResponse.status, 200);
-  assert.equal(sitemapResponse.headers.get("content-type"), "application/xml; charset=utf-8");
-  const xml: string = await sitemapResponse.text();
-  const parsed = parseSitemap(xml);
-  assert.equal(parsed.root, "urlset");
-  assert.equal(parsed.xmlns, "http://www.sitemaps.org/schemas/sitemap/0.9");
-  assert.deepEqual([...parsed.locs].sort(), [`${site}/`]);
-  for (const loc of parsed.locs) {
-    const page: Response = await fetch(new URL(new URL(loc).pathname, origin));
-    assert.equal(page.status, 200, loc);
-    assert.match(page.headers.get("content-type") ?? "", /^text\/html\b/);
-    assert.doesNotMatch(await page.text(), /noindex/i);
-  }
-  const robotsResponse: Response = await fetch(`${origin}/robots.txt`);
-  assert.equal(robotsResponse.status, 200);
-  const robots: string = await robotsResponse.text();
-  assert.match(robots, /^User-agent: \*\nAllow: \/\n/m);
-  assert.match(robots, /^Sitemap: https:\/\/editbay\.uppercut-labs\.com\/sitemap\.xml$/m);
+test("preview serves sitemap.xml and robots.txt with the expected HTTP responses", async (): Promise<void> => {
+  await withPreview(async (origin: string): Promise<void> => {
+    const sitemapResponse: Response = await fetch(`${origin}/sitemap.xml`);
+    assert.equal(sitemapResponse.status, 200);
+    assert.equal(sitemapResponse.headers.get("content-type"), "application/xml; charset=utf-8");
+    const xml: string = await sitemapResponse.text();
+    const parsed = parseSitemap(xml);
+    assert.equal(parsed.root, "urlset");
+    assert.equal(parsed.xmlns, "http://www.sitemaps.org/schemas/sitemap/0.9");
+    assert.deepEqual([...parsed.locs].sort(), [`${site}/`]);
+    for (const loc of parsed.locs) {
+      const page: Response = await fetch(new URL(new URL(loc).pathname, origin));
+      assert.equal(page.status, 200, loc);
+      assert.match(page.headers.get("content-type") ?? "", /^text\/html\b/);
+      assert.doesNotMatch(await page.text(), /noindex/i);
+    }
+    const robotsResponse: Response = await fetch(`${origin}/robots.txt`);
+    assert.equal(robotsResponse.status, 200);
+    const robots: string = await robotsResponse.text();
+    assert.match(robots, /^User-agent: \*\nAllow: \/\n/m);
+    assert.match(robots, /^Sitemap: https:\/\/editbay\.uppercut-labs\.com\/sitemap\.xml$/m);
+    const missing: Response = await fetch(`${origin}/sitemap-missing.xml`);
+    assert.equal(missing.status, 404);
+    const redirected: Response = await fetch(`${origin}/index.html`, { redirect: "manual" });
+    assert.equal(redirected.status, 307);
+  });
 });

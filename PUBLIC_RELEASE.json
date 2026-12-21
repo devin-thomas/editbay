@@ -43,7 +43,7 @@
     "mcp/src/content.ts": "69bb93035725e081adffc8884cccb5fd34be820582db15083c2f63c1bb325c6c",
     "mcp/src/index.ts": "6e6ccefd5de622ddfd7beb55aee73bc2182df0a706c5ca0fbb666fafd1bf79ea",
     "mcp/tests/server.test.ts": "43b142c01ef55dcd7ba6d436c0ec53763e31a5d8b04842b2ded0a5f626e83531",
-    "mcp/tests/sitemap.test.ts": "b03a55f4b57dcddace6911c902f4aa8fedde1db603a78259800a8067692794f4",
+    "mcp/tests/sitemap.test.ts": "d620495d80a1b2465ba6e1302f1910513c6b73dee84b404b4ce367e54399d39c",
     "mcp/tsconfig.json": "da256453198b22be1a01f5d02374cd45cf27c5fa8469a56f08c0028c4cb8ce05",
     "mcp/tsconfig.scripts.json": "22a94db930a96b0035a6a0672de2f7323378be5acd081ac756df5f242651e1d9",
     "mcp/wrangler.jsonc": "bc09f46b4240830ec356fda15b9d37baafe713453feab68c2e7c928e4d8ec869",
