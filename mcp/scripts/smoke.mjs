@@ -35,5 +35,20 @@ try {
   assert.equal(resources.resources.length, health.documents);
   const runbook = await client.readResource({ uri: "editbay://docs/skills/video-director/references/routes.md" });
   assert.ok(runbook.contents.length > 0);
+  const sitemapResponse = await fetch(`${base}/sitemap.xml`);
+  assert.equal(sitemapResponse.status, 200);
+  assert.equal(sitemapResponse.headers.get("content-type"), "application/xml; charset=utf-8");
+  const sitemap = await sitemapResponse.text();
+  assert.match(sitemap, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
+  const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  assert.deepEqual(locs, ["https://editbay.uppercut-labs.com/"]);
+  for (const loc of locs) {
+    const page = await fetch(new URL(new URL(loc).pathname, base));
+    assert.equal(page.status, 200, loc);
+    assert.match(page.headers.get("content-type") ?? "", /^text\/html\b/);
+  }
+  const robotsResponse = await fetch(`${base}/robots.txt`);
+  assert.equal(robotsResponse.status, 200);
+  assert.match(await robotsResponse.text(), /^Sitemap: https:\/\/editbay\.uppercut-labs\.com\/sitemap\.xml$/m);
   console.log(JSON.stringify({ status: "PASS", endpoint, revision: health.revision, skills: health.skills, documents: health.documents, tools: tools.tools.map((tool) => tool.name) }));
 } finally { await client.close(); }
