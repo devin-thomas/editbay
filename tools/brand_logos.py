@@ -263,7 +263,7 @@ def names_without_logos(text, brands):
     """[(brand, line)] for each brand written on screen with no logo of it in the same group.
 
     A group is the nearest few boxes around the name inside one timed clip: a table row, a card, a title."""
-    names = sorted(((norm(b["name"]), b) for b in brands if not b.get("common_word") and b["name"].lower() not in b.get("common_aliases", [])),
+    names = sorted(((norm(b["name"]), b) for b in brands if not is_common(b)),
                    key=lambda x: -len(x[0]))
     found = []
 
@@ -341,8 +341,14 @@ def fit_in_box(text, elements, shift, pad=16, floor=0.75):
             "y": text["y"] + text["height"] * (1 - k) / 2}
 
 
-def add_to_scene(scene, brands, library, min_size=20):
-    """Each label that starts with a brand gets the brand's logo in front of it. Returns [(name, label)] of what was added."""
+def is_common(brand):
+    """Whether the brand's own name is also an ordinary word: Medium is a size, Cursor a pointer."""
+    return brand.get("common_word") is True or brand["name"].lower() in brand.get("common_aliases", [])
+
+
+def add_to_scene(scene, brands, library, min_size=20, allow=(), held=None):
+    """Each label that starts with a brand gets the brand's logo in front of it. Returns [(name, label)] of what was added.
+    A name that is also an ordinary word needs its id in allow; the labels it was held back from go to held as (id, label)."""
     names = sorted(((b["name"], b) for b in brands), key=lambda x: -len(x[0]))
     elements, files = scene["elements"], scene.setdefault("files", {})
     ground = scene.get("appState", {}).get("viewBackgroundColor", "#ffffff")
@@ -354,6 +360,11 @@ def add_to_scene(scene, brands, library, min_size=20):
         brand = next((b for n, b in names if re.match(rf"{re.escape(n)}(?!\w)", label)), None)
         if (e["type"] != "text" or not brand or e.get("isDeleted") or e.get("containerId") or e["id"] in done
                 or e.get("fontSize", 0) < min_size):
+            out.append(e)
+            continue
+        if is_common(brand) and brand["id"] not in allow:
+            if held is not None:
+                held.append((brand["id"], label.splitlines()[0]))
             out.append(e)
             continue
         src = find_logo(brand["logo"], library)
@@ -382,11 +393,13 @@ def add_to_scene(scene, brands, library, min_size=20):
     return added
 
 
-def scene_logos(path, out, brands, library, dry):
-    scene = json.loads(Path(path).read_text(encoding="utf-8"))
-    added = add_to_scene(scene, brands, library)
+def scene_logos(path, out, brands, library, dry, allow=()):
+    scene, held = json.loads(Path(path).read_text(encoding="utf-8")), []
+    added = add_to_scene(scene, brands, library, allow=allow, held=held)
     for name, label in added:
         print(f"{name:18} {label}")
+    for ident, label in held:
+        print(f"{'(an ordinary word)':18} {label}: where it means the brand, add --allow {ident}")
     target = Path(out or path)
     if added and not dry:
         target.write_text(json.dumps(scene, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -497,7 +510,7 @@ def main():
     if a.check_screen:
         sys.exit(check_screen(a.check_screen, brands))
     if a.scene:
-        sys.exit(scene_logos(a.scene, a.out, brands, library, a.check))
+        sys.exit(scene_logos(a.scene, a.out, brands, library, a.check, a.allow or ()))
     if not a.words or not a.project:
         ap.error("logo pops need --words and --project (or use --check-screen DIR, or --scene FILE)")
     if not a.box:

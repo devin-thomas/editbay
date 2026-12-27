@@ -38,6 +38,7 @@ something else is framed out. When the creator has approved portraits, start fro
 
 ```bash
 uv run $EB/tools/hf.py remove-background thumbs/frame.png -o thumbs/frame-cut.png
+uv run $EB/tools/cutout.py thumbs/people/*.jpg      # several: shared between the render hosts in your config
 ```
 
 A relight by an image model is allowed: light and backdrop change while face, pose, hands and expression stay as
@@ -60,8 +61,8 @@ It writes each option at 1280x720 under 2 MB with a 2560x1440 master, `checks.js
 ## 5. Look, then offer
 
 Open `sheet.jpg`: the headline reads and the object is recognisable at the small size. Open each `likeness.jpg`: the
-composed face is the same person as the reference photos in every way. Open each full image for matte fringes, stray
-fingers and leftovers at the edges. Then put the options up:
+composed face is the same person as the reference photos in every way. Open each full image at every place a `LOOK` line
+of `render` names, and for matte fringes, stray fingers and leftovers at the edges. Then put the options up:
 
 ```bash
 uv run $EB/tools/review_page.py build thumbs/out --out thumbs/review --title "Thumbnail options"

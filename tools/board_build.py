@@ -26,6 +26,8 @@ Usage:
       in a headless browser (Node required; the first run installs the exporter's packages into --work, default
       ~/.cache/editbay/excalidraw-exporter). @uppercut-labs/browser-qa-harness launches it: EDITBAY_BROWSER names a
       Chromium-family browser, else Edge, Chrome or Playwright's Chromium.
+  uv run board_build.py render SCENE.excalidraw... --out DIR [--scale 2] [--padding 0] [--svg] [--work DIR]
+      Whole scenes to DIR/<name>.png (or .svg), as they are: a board on a page, or a layout to look at. No steps needed.
   uv run board_build.py compose STEPS.json LAYERS_DIR OUT.mp4 [--audio voice.wav]
       Each step starts at its "at" and finishes "for" seconds later. Timing comes from STEPS.json, so a retime needs
       no new export. Writes OUT.build.json, the record verify reads.
@@ -49,6 +51,7 @@ from ffpin import FFMPEG, FFPROBE
 from output_path import output_path
 
 EXPORTER = Path(__file__).resolve().parents[1] / "skills/diagram-build-up/assets/exporter"
+MARKER = ".editbay-installed"
 EXPORTER_FILES = ("export_layers.mjs", "render.mjs", "layers.js", "index.html", "package.json")
 
 
@@ -203,21 +206,55 @@ def browserless_check(steps_file):
              "a spec that covers them.")
 
 
-def export(a):
-    for steps_file in a.steps:
-        browserless_check(steps_file)
+def installed(modules, package):
+    """Whether node_modules holds a whole install of this package.json. npm writes .package-lock.json there last; the
+    marker says which package.json it was for (an install made before 2.0.1 has none, and the packages are the same)."""
+    marker = modules / MARKER
+    if marker.is_file():
+        return marker.read_text(encoding="utf-8") == package
+    return (modules / ".package-lock.json").is_file()
+
+
+def exporter(work):
+    """(node, the exporter's folder) with its packages installed. They are installed in a folder of their own and moved in
+    whole, so an install that is interrupted, or two that start together, never leave a half one behind."""
     node, npm = shutil.which("node"), shutil.which("npm")
     if not node or not npm:
         fail("Node is not on PATH. Install it (winget install OpenJS.NodeJS.LTS, brew install node, or your package "
              "manager), then run this export again.")
-    work = Path(a.work or os.path.expanduser("~/.cache/editbay/excalidraw-exporter"))
+    work = Path(work or os.path.expanduser("~/.cache/editbay/excalidraw-exporter"))
     work.mkdir(parents=True, exist_ok=True)
     for name in EXPORTER_FILES:
         shutil.copy(EXPORTER / name, work / name)
-    if not (work / "node_modules" / "@excalidraw").is_dir():
-        print(f"installing the exporter's packages into {work} (a few minutes, once)")
-        if subprocess.run([npm, "install", "--no-audit", "--no-fund"], cwd=work).returncode:
-            fail(f"npm install failed in {work}: read its output above, fix, and run this export again")
+    modules, package = work / "node_modules", hashlib.sha256((EXPORTER / "package.json").read_bytes()).hexdigest()
+    if installed(modules, package):
+        return node, work
+    print(f"installing the exporter's packages into {work} (a few minutes, once)", flush=True)
+    with tempfile.TemporaryDirectory(prefix="install-", dir=work, ignore_cleanup_errors=True) as fresh:
+        shutil.copy(EXPORTER / "package.json", fresh)
+        if subprocess.run([npm, "install", "--no-audit", "--no-fund"], cwd=fresh).returncode:
+            fail(f"npm install failed in {fresh}: read its output above, fix, and run this again")
+        (Path(fresh) / "node_modules" / MARKER).write_text(package, encoding="utf-8")
+        if not installed(modules, package):  # another run may have finished first
+            if modules.exists():
+                shutil.rmtree(modules)
+            os.rename(Path(fresh) / "node_modules", modules)
+    return node, work
+
+
+def render(a):
+    for scene in a.scenes:
+        if not load(scene).get("elements"):
+            die(f"{scene} has no elements to draw")
+    node, work = exporter(a.work)
+    options = ["--out", str(Path(a.out).resolve()), "--scale", str(a.scale), "--padding", str(a.padding), *(["--svg"] if a.svg else [])]
+    sys.exit(subprocess.run([node, str(work / "render.mjs"), *options, *(str(Path(s).resolve()) for s in a.scenes)]).returncode)
+
+
+def export(a):
+    for steps_file in a.steps:
+        browserless_check(steps_file)
+    node, work = exporter(a.work)
     out = Path(a.out).resolve()
     r = subprocess.run([node, str(work / "export_layers.mjs"), str(out), *(str(Path(s).resolve()) for s in a.steps)])
     sys.exit(r.returncode)
@@ -350,11 +387,14 @@ def main():
     r.add_argument("--length", type=float); r.add_argument("--lead", type=float, default=0.0)
     e = sub.add_parser("export"); e.add_argument("steps", nargs="+"); e.add_argument("--out", type=output_path, required=True)
     e.add_argument("--work")
+    d = sub.add_parser("render"); d.add_argument("scenes", nargs="+"); d.add_argument("--out", type=output_path, required=True)
+    d.add_argument("--scale", type=float, default=2); d.add_argument("--padding", type=float, default=0)
+    d.add_argument("--svg", action="store_true"); d.add_argument("--work")
     c = sub.add_parser("compose"); c.add_argument("steps"); c.add_argument("layers"); c.add_argument("out")
     c.add_argument("--audio")
     v = sub.add_parser("verify"); v.add_argument("steps"); v.add_argument("layers"); v.add_argument("video")
     a = ap.parse_args()
-    {"steps": steps, "retime": retime, "export": export, "compose": compose, "verify": verify}[a.cmd](a)
+    {"steps": steps, "retime": retime, "export": export, "render": render, "compose": compose, "verify": verify}[a.cmd](a)
 
 
 if __name__ == "__main__":

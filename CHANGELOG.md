@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.1
+
+- `brand_logos.py --scene` leaves a name that is also an ordinary word alone, as the spoken track does: "Medium" on a board of model sizes no longer gets the Medium.com logo. `--allow medium` marks it where it means the brand.
+- `board_build.py` finishes a first install that was interrupted. It used to take the half one for a whole one, and every export after it failed.
+- `board_build.py render` draws whole Excalidraw scenes to PNG or SVG, with no steps file.
+- `cutout.py` removes the background from several stills at once, shared between the machines in your config. One that fails is dropped, and its image goes to another.
+- `thumbnail.py render` points at the places in a cut-out to look at: a hole where a held object was dropped, and a side the photo's edge cut straight.
+- `logo_matte.py` runs on the `uppercut-alpha-matte` package. A glow that only adds light keeps its look on dark backgrounds, where it used to come out dimmer.
+
 ## 2.0.0
 
 What months of real videos taught, brought back into the toolkit: seven new skills, more than 40 new tools, and a planted fault behind every check.

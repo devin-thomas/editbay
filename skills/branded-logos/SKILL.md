@@ -84,7 +84,8 @@ A product name written on screen gets its logo beside it too, spoken or not.
   or card has no logo of it, with the image tag to add. Captions are left to the spoken track.
 - `brand_logos.py --scene board.excalidraw [--extra ...]` puts each brand's mark in front of the labels that start with
   its name, moves the label over, and uses the white version of a black mark on a dark board. Running it again adds
-  nothing twice.
+  nothing twice. A name that is also an ordinary word ("Medium" for a size) is printed and left as it is; `--allow medium`
+  marks it where it means the brand, and `--only ID ...` keeps to the brands you name.
 
 **Done when:** `--check-screen` lists nothing, and each diagram has been looked at once after the logos went in.
 

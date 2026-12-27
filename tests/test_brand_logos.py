@@ -56,6 +56,22 @@ class LogoCase(unittest.TestCase):
         self.run_tool("--scene", scene, "--extra", extra)
         self.assertEqual(scene.read_text(encoding="utf-8"), first)  # a second run adds nothing
 
+    def test_an_ordinary_word_on_a_board_gets_no_logo_until_it_is_allowed(self):
+        (self.dir / "logos" / "go.svg").write_text(SVG.format("#00a0d0"), encoding="utf-8")
+        labels = ("Go left", "Acme", "Bolt Studio")
+        board = {"elements": [{"id": f"t{i}", "type": "text", "text": label, "x": 100, "y": 100 * i, "width": 200, "height": 50, "fontSize": 40}
+                              for i, label in enumerate(labels)]}
+        marked = lambda path: {e["customData"]["logoFor"] for e in json.loads(path.read_text(encoding="utf-8"))["elements"] if e["type"] == "image"}
+        scene = self.write("board.excalidraw", board)
+        self.assertEqual(self.run_tool("--scene", scene), 0, self.out)
+        self.assertEqual(marked(scene), {"t1", "t2"})
+        self.assertRegex(self.out, r"Go left: where it means the brand, add --allow go")
+        self.assertEqual(self.run_tool("--scene", scene, "--allow", "go"), 0, self.out)
+        self.assertEqual(marked(scene), {"t0", "t1", "t2"})
+        only = self.write("only.excalidraw", board)
+        self.assertEqual(self.run_tool("--scene", only, "--only", "acme"), 0, self.out)
+        self.assertEqual(marked(only), {"t1"})
+
     def test_a_black_mark_uses_its_white_version_on_a_dark_board(self):
         import base64
         text = {"id": "t", "type": "text", "text": "Bolt Studio", "x": 0, "y": 0, "width": 200, "height": 50, "fontSize": 40}

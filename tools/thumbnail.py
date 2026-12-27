@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["pillow>=10.1"]
+# dependencies = ["numpy>=1.26", "pillow>=10.1", "uppercut-alpha-matte @ https://github.com/uppercut-labs/py-kit/releases/download/uppercut-alpha-matte%401.1.0/uppercut_alpha_matte-1.1.0-py3-none-any.whl", "uppercut-rawvideo-decoder @ https://github.com/uppercut-labs/py-kit/releases/download/uppercut-rawvideo-decoder%401.0.0/uppercut_rawvideo_decoder-1.0.0-py3-none-any.whl"]
 # ///
 """Designed thumbnails with titles for A/B testing, gated on portrait, words and object.
 
@@ -28,7 +28,8 @@ Brand (an editbay brand profile): palette.text / background / accent, and "thumb
 
 Each option writes <id>.jpg (1280x720, under 2 MB), <id>.png (2560x1440), <id>.checks.json and, with reference photos,
 <id>.likeness.jpg. The set writes sheet.jpg (phone sizes) and manifest.json, which review_page.py build reads.
-Exit 1 names every failed gate with its measured value.
+Exit 1 names every failed gate with its measured value. A LOOK line is a place in a cut-out to open at full size: a hole
+where a held object was dropped, or a side the photo's edge cut straight. A gap between an arm and the body is one too, and fine.
 """
 import argparse, json, subprocess, sys
 from pathlib import Path
@@ -133,13 +134,35 @@ def open_cutout(path):
     alpha = im.getchannel("A")
     cut_out = alpha.getextrema()[0] < 16
     box = alpha.point(lambda v: 255 if v > 12 else 0).getbbox() or (0, 0, *im.size)
-    return im.crop(box), box, cut_out
+    return im.crop(box), box, alpha if cut_out else None
+
+
+def cutout_looks(alpha, name, left, top, k, bottom):
+    """The places in a cut-out to open at full size, in canvas pixels, that show above bottom. The cut-out's corner lands at
+    left, top at scale k. The holes and the cut sides are found by uppercut-alpha-matte."""
+    from uppercut_alpha_matte import cutout_defects
+    import numpy as np
+
+    found = []
+    for d in cutout_defects(np.asarray(alpha)):
+        x0, y0, x1, y1 = (round(o + v * k) for o, v in zip((left, top, left, top), d.box))
+        if x1 <= 0 or x0 >= W or y1 <= 0 or y0 >= bottom:
+            continue
+        if d.kind == "hole":
+            found.append(f"{name}: a hole in the cut-out near ({(x0 + x1) // 2}, {(y0 + y1) // 2}); fill it or pick another frame "
+                         "unless the background belongs there")
+        else:
+            where = f"y={y0}" if d.side == "top" else f"x={x0} from y={max(0, y0)}"
+            found.append(f"{name}: the {d.side} side is cut straight at {where}; hide it behind the next person or the frame's edge, "
+                         "or use a wider source")
+    return found
 
 
 def place_portrait(canvas, option, brand, root, checks):
     """Draw the presenter with the face at the asked size and return its box on the canvas."""
     path = root / option["portrait"]
-    cutout, (left, top, _, _), cut_out = open_cutout(path)
+    cutout, (left, top, _, _), alpha = open_cutout(path)
+    cut_out = alpha is not None
     checks["portrait_cut_out"] = {"value": "transparent background" if cut_out else
                                   f"opaque: hyperframes remove-background {path} -o {path.with_suffix('')}-cut.png",
                                   "pass": cut_out}
@@ -158,6 +181,8 @@ def place_portrait(canvas, option, brand, root, checks):
     glow(canvas, figure, (px * S, py * S), brand.accent, 14 * S)
     paste(canvas, figure, (px * S, py * S))
     face = [px + (x0 - left) * k, py + (y0 - top) * k, px + (x1 - left) * k, py + (y1 - top) * k]
+    looks = cutout_looks(alpha, path.name, px - left * k, py - top * k, k, H) if cut_out else []
+    checks["cut_out_edges"] = {"value": "clean" if not looks else "look at these", "look": looks, "pass": True}
     checks["portrait_face_size"] = {"value": f"{wanted / H:.0%} of the frame", "pass": wanted / H >= MIN_FACE}
     checks["portrait_face_in_frame"] = {"value": [round(v) for v in face], "pass": inside(face)}
     checks["portrait_source_pixels"] = {"value": f"face is {y1 - y0} px tall in the source; needs {MIN_SOURCE_FACE}",
@@ -272,9 +297,10 @@ def render_portrait(option, brand, root):
 
 def render_lineup(option, brand, root):
     canvas = backdrop(option, brand, root)
-    faces, looks = [], []
+    baseline = option.get("baseline", 620)
+    faces, opaque, looks = [], [], []
     for p in sorted(option["people"], key=lambda p: p.get("z", 0)):
-        cutout, (left, top, _, _), cut_out = open_cutout(root / p["image"])
+        cutout, (left, top, _, _), alpha = open_cutout(root / p["image"])
         x0, y0, x1, y1 = p["head"]
         k = p["head_height"] / (y1 - y0)
         px = p["center"] - ((x0 + x1) / 2 - left) * k
@@ -283,15 +309,16 @@ def render_lineup(option, brand, root):
         glow(canvas, figure, (px * S, py * S), p.get("glow", brand.accent), 10 * S)
         paste(canvas, figure, (px * S, py * S))
         faces.append([px + (x0 - left) * k, p["top"], px + (x1 - left) * k, p["top"] + p["head_height"]])
-        if not cut_out:
-            looks.append(f"{p['image']} has no transparent background")
+        if alpha is None:
+            opaque.append(f"{p['image']} has no transparent background")
+        else:
+            looks += cutout_looks(alpha, p["image"], px - left * k, py - top * k, k, baseline)
     word = " ".join(option["headline"]).upper()
     size = 300
     while size > 40 and measure(font(brand.font, size * S), word)[0] > option.get("headline_width", 1000):
         size -= 4
     face_font = font(brand.font, size * S)
     width, height = measure(face_font, word)
-    baseline = option.get("baseline", 620)
     box = [(W - width) / 2, baseline - height, (W + width) / 2, baseline]
     fade = Image.new("L", (1, H * S), 0)
     fade.putdata([int(235 * max(0, min(1, (y / S - H * .5) / (H * .4)))) for y in range(H * S)])
@@ -308,7 +335,8 @@ def render_lineup(option, brand, root):
         "duration_badge_clear": {"value": BADGE, "pass": not overlap(box, BADGE)},
         "faces_inside_frame": {"value": [[round(v) for v in f] for f in faces], "pass": all(inside(f) for f in faces)},
         "faces_apart": {"value": "apart", "pass": all(a[2] <= b[0] for a, b in zip(ordered, ordered[1:]))},
-        "portrait_cut_out": {"value": looks or "all cut out", "pass": not looks},
+        "portrait_cut_out": {"value": opaque or "all cut out", "pass": not opaque},
+        "cut_out_edges": {"value": "clean" if not looks else "look at these", "look": looks, "pass": True},
     }
     return canvas, checks, None
 
@@ -370,6 +398,8 @@ def render(a):
         failed = [f"{name}: {k}: {v['value']}" for k, v in checks.items() if not v["pass"]]
         problems += failed
         print(f"{name}: {upload}  {'FAIL' if failed else 'PASS'}")
+        for line in checks.get("cut_out_edges", {}).get("look", []):
+            print(f"  LOOK {line}")
         if face and brand.portraits:
             likeness_sheet(flat, face, brand.portraits, out / f"{name}.likeness.jpg")
             print(f"  compare the face before offering it: {out / f'{name}.likeness.jpg'}")

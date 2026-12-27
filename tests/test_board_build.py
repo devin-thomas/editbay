@@ -179,12 +179,51 @@ class ExportTests(unittest.TestCase):
                 r = tool(*command)
                 self.assertEqual(r.returncode, 0, f"{command[0]}: {r.stdout}{r.stderr}")
             self.assertEqual(len(list((d / "layers/flow").glob("*.png"))), 3)
-            renderer = Path.home() / ".cache/editbay/excalidraw-exporter/render.mjs"
-            r = subprocess.run([shutil.which("node"), str(renderer), "--out", str(d / "drawn"),
-                                str(d / "flow.excalidraw")], capture_output=True, text=True, encoding="utf-8",
-                               errors="replace")
+
+    def test_whole_scenes_are_drawn_after_an_install_that_was_cut_off(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            d = Path(tmp)
+            scene(d / "flow.excalidraw")
+            (d / "work/node_modules/@excalidraw/excalidraw").mkdir(parents=True)     # what a stopped npm leaves
+            r = tool("render", d / "flow.excalidraw", "--out", d / "drawn", "--work", d / "work")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertGreater((d / "drawn/flow.png").stat().st_size, 1000)
+            self.assertIn("installing", r.stdout)
+            size = lambda f: tuple(int.from_bytes(f.read_bytes()[n:n + 4], "big") for n in (16, 20))
+            self.assertEqual(size(d / "drawn/flow.png"), (640, 360))
+            r = tool("render", d / "flow.excalidraw", "--out", d / "drawn", "--svg", "--work", d / "work")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertNotIn("installing", r.stdout)
+            self.assertIn("<svg", (d / "drawn/flow.svg").read_text(encoding="utf-8")[:200])
+
+
+@unittest.skipIf(os.name == "nt", "the stand-in npm and node are shell scripts")
+class InstallTests(unittest.TestCase):
+    def test_a_failed_install_leaves_nothing_and_the_next_run_finishes_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            scene(d / "flow.excalidraw")
+            (d / "bin").mkdir()
+
+            def stand_in(name, body):
+                (d / "bin" / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+                (d / "bin" / name).chmod(0o755)
+
+            def render():
+                return subprocess.run([sys.executable, str(TOOL), "render", str(d / "flow.excalidraw"), "--out", str(d / "drawn"), "--work", str(d / "work")],
+                                      capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PATH": f"{d / 'bin'}{os.pathsep}{os.environ['PATH']}"})
+
+            stand_in("node", "exit 0")
+            stand_in("npm", "mkdir -p node_modules/@excalidraw; exit 1")
+            r = render()
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("npm install failed", r.stdout)
+            self.assertEqual([p.name for p in (d / "work").iterdir() if p.is_dir()], [])
+            stand_in("npm", "mkdir -p node_modules/@excalidraw; echo {} > node_modules/.package-lock.json")
+            self.assertEqual(render().returncode, 0)
+            stand_in("npm", "exit 9")
+            self.assertEqual(render().returncode, 0)      # finished: npm is not asked again
+            (d / "work/node_modules/.editbay-installed").write_text("another package.json", encoding="utf-8")
+            self.assertEqual(render().returncode, 1)      # the packages changed: asked again
 
 
 if __name__ == "__main__":

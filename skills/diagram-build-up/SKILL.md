@@ -15,6 +15,14 @@ Paths: `$EB` is the editbay root (`../..` from this skill's folder). The tool is
 Any `.excalidraw` file. One topic per board, few words, large enough to read on a phone, and a background rectangle as
 the first element (one is added when absent).
 
+Look at it as a still first. This also draws a board that never builds up, for a page or a document:
+
+```bash
+uv run $EB/tools/board_build.py render boards/pipeline.excalidraw --out boards/stills
+```
+
+`--svg` writes a vector file, `--padding 40` leaves room around it.
+
 **Done when:** the scene holds one topic and its words are short enough to read on a phone.
 
 ## 2. Name the pieces

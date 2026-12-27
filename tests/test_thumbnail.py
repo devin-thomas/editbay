@@ -52,6 +52,18 @@ class Thumbnails(unittest.TestCase):
         checks = json.loads((self.dir / "out" / f"{key}.checks.json").read_text(encoding="utf-8"))
         return sorted(name for name, check in checks.items() if not check["pass"])
 
+    def test_a_hole_and_a_straight_cut_side_are_pointed_at_and_a_whole_figure_is_clean(self):
+        dropped = lambda x, y: (0, 0, 0, 0) if ((x - 300) / 60) ** 2 + ((y - 460) / 60) ** 2 <= 1 else figure(x, y)
+        png(self.dir / "holed.png", 600, 700, dropped)
+        png(self.dir / "cropped.png", 400, 700, lambda x, y: figure(x + 200, y))
+        r = self.render(self.option("whole"), self.option("holed", portrait="holed.png"),
+                        self.option("cropped", portrait="cropped.png", portrait_face=[0, 40, 230, 360]))
+        said = {key: [l for l in r.stdout.splitlines() if "LOOK" in l and f"{key}.png" in l] for key in ("face", "holed", "cropped")}
+        self.assertEqual(said["face"], [], r.stdout)
+        self.assertRegex(said["holed"][0], r"a hole in the cut-out near \(9[56]\d, [56]\d\d\)")
+        self.assertIn("the left side is cut straight at x=", said["cropped"][0])
+        self.assertEqual((len(said["holed"]), len(said["cropped"])), (1, 1))
+
     def test_three_titled_options_render_at_upload_size(self):
         r = self.render(self.option("a"), self.option("b", portrait_side="left"),
                         self.option("c", object={"text": "SKILL.md", "lines": ["one rule"]}))

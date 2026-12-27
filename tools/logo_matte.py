@@ -1,22 +1,20 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["numpy", "pillow>=10"]
+# dependencies = ["numpy>=1.26", "pillow>=10.1", "uppercut-alpha-matte @ https://github.com/uppercut-labs/py-kit/releases/download/uppercut-alpha-matte%401.1.0/uppercut_alpha_matte-1.1.0-py3-none-any.whl", "uppercut-rawvideo-decoder @ https://github.com/uppercut-labs/py-kit/releases/download/uppercut-rawvideo-decoder%401.0.0/uppercut_rawvideo_decoder-1.0.0-py3-none-any.whl"]
 # ///
 """Recover a logo's or character's straight-alpha RGBA from renders of the same art on flat backgrounds.
 
+The arithmetic is the uppercut-alpha-matte package's; its own command also makes transparent video from two renders.
+
 Modes:
-  difference  (two or more renders, `--on` each) every render is C_i = a*F + (1-a)*B_i with the same F and a, so
-              C_i - C_j = (1-a)(B_i - B_j). (1-a) is the least-squares fit over every pair and channel; F is the
-              average of the de-premultiplied renders, (C_i - (1-a)B_i) / a. Exact up to the inputs' own noise.
-  key         (one render, `--key IMG --color '#4dffff'`) a fallback. `--alpha hue` (default for a coloured key):
-              alpha falls with the pixel's lean toward the key's hue, 1 - <C,k>/<K,k> with k = K - mean(K), which
-              is the classic green keyer G - (R+B)/2 generalised to any colour; de-premultiplying against the key
-              leaves no key hue in the edge, so it despills by construction. `--alpha distance` (automatic for a
-              grey key, which has no hue): alpha ramps with the RGB distance from the key (0 below --soft, 1 above
-              --hard), and edge pixels lose any lean toward the key's hue (despill). One background cannot tell a
-              pale edge from a half-transparent one, and art that shares the key's hue (or, on a grey key, its
-              lightness) turns transparent; render on two backgrounds whenever you can.
+  difference  (two or more renders, `--on` each) what changes between the renders is exactly what shines through, so soft
+              edges and shadows come out right. Light that only adds, such as a glow, keeps its look on dark backgrounds.
+  key         (one render, `--key IMG --color '#4dffff'`) a fallback. `--alpha hue` (default for a coloured key) lets alpha
+              fall with a pixel's lean toward the key's hue; `--alpha distance` (automatic for a grey key) ramps with the
+              distance from it (0 below --soft, 1 above --hard). The key's colour is taken out of the edges. One background
+              cannot tell a pale edge from a half-transparent one, and art in the key's colour turns transparent; render on
+              two backgrounds whenever you can.
 
 Usage:
   logo_matte.py OUT.png --on BG_A.png --on BG_B.png [--on BG_C.png] [--bg '#hex' ...] [--json report.json]
@@ -32,7 +30,7 @@ the check: misaligned inputs, a background that is not flat, or art that changed
 In key mode it only shows clipping and a --color that misses the real background; it cannot detect a wrong alpha.
 
 Exit 1 (nothing written) when fewer than two `--on` are given, sizes differ, two backgrounds are closer than
---min-bg-diff ("backgrounds must differ": the same render twice cannot separate art from background), the
+--min-bg-diff, 8 at least ("backgrounds must differ": the same render twice cannot separate art from background), the
 difference-mode recomposite p99 of any channel exceeds --max-p99, or the alpha comes out empty.
 
 Measured on an artist avatar (avatar-{aqua,white,lavender}.webp, 2000 px lossy WebP, 2026-09-29):
@@ -52,77 +50,49 @@ from PIL import Image
 
 from output_path import output_path
 
-HUE_MIN = 0.04  # key chroma |K - mean(K)| below this (about 10/255) has no usable hue: use distance
+try:
+    from uppercut_alpha_matte import MatteError, difference_matte, key_matte
+except ImportError:
+    from kitshim import rerun
+    rerun(__file__, "uppercut-alpha-matte @ https://github.com/uppercut-labs/py-kit/releases/download/uppercut-alpha-matte%401.1.0/uppercut_alpha_matte-1.1.0-py3-none-any.whl")
+
+HUE_MIN = 10  # key chroma |K - mean(K)| below this has no usable hue: use distance
 
 
 def load(path):
     im = Image.open(path)
     if im.mode in ("RGBA", "LA", "PA") and np.asarray(im.getchannel("A")).min() < 255:
         sys.exit(f"{path}: has transparency already; flatten it onto its background first")
-    return np.asarray(im.convert("RGB")).astype(np.float64) / 255
+    return np.asarray(im.convert("RGB"))
 
 
 def hex_rgb(s):
     s = s.strip().lstrip("#")
     if len(s) != 6:
         sys.exit(f"colour {s!r}: expected #rrggbb")
-    return np.array([int(s[i:i + 2], 16) for i in (0, 2, 4)], dtype=np.float64) / 255
+    return np.array([int(s[i:i + 2], 16) for i in (0, 2, 4)], dtype=np.float64)
 
 
 def corner_bg(img, frac):
     h, w = img.shape[:2]; k = max(4, int(min(h, w) * frac))
     px = np.concatenate([img[:k, :k], img[:k, -k:], img[-k:, :k], img[-k:, -k:]]).reshape(-1, 3)
     med = np.median(px, 0)
-    return med, float(np.abs(px - med).max(-1).mean() * 255)
+    return med, float(np.abs(px - med).max(-1).mean())
 
 
 def to255(c):
-    return "#" + "".join(f"{int(round(v * 255)):02x}" for v in c)
+    return "#" + "".join(f"{int(round(v)):02x}" for v in c)
 
 
 def recomposite(rgba8, imgs, bgs):
-    f = rgba8[..., :3].astype(np.float64) / 255; a = rgba8[..., 3:].astype(np.float64) / 255
+    f = rgba8[..., :3].astype(np.float64); a = rgba8[..., 3:].astype(np.float64) / 255
     rows = []
     for img, bg in zip(imgs, bgs):
-        err = np.abs(f * a + (1 - a) * bg - img) * 255
+        err = np.abs(f * a + (1 - a) * bg - img)
         rows.append({"bg": to255(bg),
                      "mean": [round(float(err[..., c].mean()), 3) for c in range(3)],
                      "p99": [round(float(np.percentile(err[..., c], 99)), 2) for c in range(3)]})
     return rows
-
-
-def unpremultiply(img, k, a):
-    f = np.where(a[..., None] > 1e-3, k + (img - k) / np.maximum(a[..., None], 1e-3), 0)
-    return np.clip(f, 0, 1)
-
-
-def difference(imgs, bgs):
-    num = np.zeros(imgs[0].shape[:2]); den = 0.0
-    for i in range(len(imgs)):
-        for j in range(i + 1, len(imgs)):
-            db = bgs[i] - bgs[j]
-            num += ((imgs[i] - imgs[j]) * db).sum(-1); den += float((db * db).sum())
-    t = np.clip(num / den, 0, 1)                       # t = 1 - alpha, least squares over pairs and channels
-    a = 1 - t
-    f = sum(img - t[..., None] * bg for img, bg in zip(imgs, bgs)) / len(imgs)
-    f = np.where(a[..., None] > 1e-3, f / np.maximum(a[..., None], 1e-3), 0)
-    return np.clip(f, 0, 1), a
-
-
-def key(img, k, method, soft, hard):
-    kc = k - k.mean()
-    kh = kc / max(np.linalg.norm(kc), 1e-9)            # sums to zero: <C, kh> is C's lean toward the key's hue
-    if method == "hue":
-        a = 1 - np.clip((img * kh).sum(-1) / float((k * kh).sum()), 0, 1)
-        return unpremultiply(img, k, a), a
-    d = np.linalg.norm(img - k, axis=-1) / np.sqrt(3)  # 0 on the key, 1 at the far corner of the RGB cube
-    a = np.clip((d - soft) / max(hard - soft, 1e-6), 0, 1)
-    f = unpremultiply(img, k, a)
-    if np.linalg.norm(kc) >= 1e-3:                     # despill the edge band; a grey key has no hue to spill
-        lean = np.maximum((f * kh).sum(-1), 0)
-        band = (a > 0) & (a < 1)
-        f = np.where(band[..., None], np.clip(f - lean[..., None] * kh, 0, 1), f)
-    return f, a
 
 
 def main():
@@ -150,7 +120,7 @@ def main():
         bgs = [hex_rgb(a.color) if a.color else corner]
         mode = "key"
         method = a.alpha or ("hue" if np.linalg.norm(bgs[0] - bgs[0].mean()) >= HUE_MIN else "distance")
-        if a.color and np.abs(corner - bgs[0]).max() * 255 > 1.5:
+        if a.color and np.abs(corner - bgs[0]).max() > 1.5:
             print(f"note: the corners read {to255(corner)}, not {a.color}")
     else:
         if len(a.on) < 2:
@@ -171,18 +141,18 @@ def main():
     if mode == "difference":
         for i in range(len(imgs)):
             for j in range(i + 1, len(imgs)):
-                d = float(np.abs(bgs[i] - bgs[j]).max() * 255)
+                d = float(np.abs(bgs[i] - bgs[j]).max())
                 if d < a.min_bg_diff:
                     sys.exit(f"backgrounds must differ: {a.on[i]} and {a.on[j]} are both {to255(bgs[i])} "
                              f"(max channel difference {d:.1f}/255 < --min-bg-diff {a.min_bg_diff})")
-        f, alpha = difference(imgs, bgs)
     else:
         print(f"key alpha: {method}")
-        f, alpha = key(imgs[0], bgs[0], method, a.soft, a.hard)
-
-    alpha = np.where(alpha < a.snap, 0, np.where(alpha > 1 - a.snap, 1, alpha))
-    f = np.where(alpha[..., None] > 0, f, 0)
-    rgba8 = (np.dstack([f, alpha]) * 255 + 0.5).astype(np.uint8)
+    colours = [tuple(int(round(v)) for v in bg) for bg in bgs]
+    try:
+        rgba8 = (difference_matte(imgs, colours, snap=a.snap) if mode == "difference" else
+                 key_matte(imgs[0], colours[0], method=method, soft=a.soft, hard=a.hard, snap=a.snap))
+    except MatteError as e:
+        sys.exit(f"{e}; nothing written")
     rows = recomposite(rgba8, imgs, bgs)
     al = rgba8[..., 3]
     cover = {"opaque": round(float((al == 255).mean()), 4), "partial": round(float(((al > 0) & (al < 255)).mean()), 4),
