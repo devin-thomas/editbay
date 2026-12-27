@@ -6,7 +6,11 @@ description: A talking-head edit in which the edit itself is a second character.
 # Style: the edit talks back
 
 The host talks; the edit answers. Every joke the edit makes is text on screen, so the voice stays the host's and the
-humour comes from the reply. Source of truth: [references/breakdown.md](references/breakdown.md) (principles 1-8,
+humour comes from the reply.
+
+Status: proof to send: 10-15 s of the creator's own footage in this style, before a full edit; their verdict goes here.
+
+Source of truth: [references/breakdown.md](references/breakdown.md) (principles 1-8,
 measured on eight videos); this skill restates them as rules with numbers.
 
 Paths: `$EB` is the editbay root, the folder holding `skills/` and `tools/` (`../..` from this skill's folder). Tools run as `uv run $EB/tools/<tool>.py`.
@@ -18,9 +22,11 @@ Paths: `$EB` is the editbay root, the folder holding `skills/` and `tools/` (`..
    the joke; never put information only in an aside.
 2. **One running counter per piece at least.** A boxed monospace counter in a corner, named for something the host
    keeps doing; it ticks (sound: tick) on the word, and its first tick gets an aside ("(we are counting)" is the
-   reference's; write your own).
+   reference's; write your own). It steps out for cutaways by opacity, never visibility
+   ([hyperframes-notes](../motion-build/references/hyperframes-notes.md), "Hide with opacity, never visibility").
 3. **Punch words** in the brand's heaviest condensed type: one to three words on the stressed syllable, beside the
-   head (in the face's free zone), 0.6-1.5 s, overshoot in, fast out. A word said twice stacks and grows.
+   head (in the face's free zone), 0.6-1.5 s, overshoot in, fast out, with `"flash": true` on
+   the cue. A word said twice stacks and grows.
 4. **Parody lower thirds** once or twice a piece: the name line plain, the second line the joke.
 5. **Cold open in a world** from the brand's own domain, 10-30 s, where the host's first lines become the world's
    text (a ticker, a HUD, speech bubbles, a game's dialogue box). Hard or glitch cut out of it into the A-roll.
@@ -53,9 +59,9 @@ Paths: `$EB` is the editbay root, the folder holding `skills/` and `tools/` (`..
 
 The reference's signature stays with it: colour-bars "please stand by" opener, yellow condensed type on a green
 backdrop, its lower-third design and wording, AI-generated versions of the host. Use the brand's type (its
-heaviest, narrowest width for punch words, its monospace or a plain mono for asides), its palette for punch words
-and counters, its motion language (Liquid Glass, for example), and worlds from its domain. A brand minimum text size
-applies to asides too: they carry jokes.
+heaviest, narrowest width for punch words, its monospace for asides, else JetBrains Mono, which HyperFrames embeds),
+its palette for punch words and counters, its motion language (Liquid Glass, for example), and worlds from its domain.
+A brand minimum text size applies to asides too: they carry jokes.
 
 ## Acceptance numbers
 

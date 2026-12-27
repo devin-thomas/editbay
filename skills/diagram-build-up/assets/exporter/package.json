@@ -1,0 +1,14 @@
+{
+  "name": "editbay-excalidraw-exporter",
+  "private": true,
+  "type": "module",
+  "description": "Draw Excalidraw boards with Excalidraw's own exporter: one transparent layer per build step.",
+  "dependencies": {
+    "@excalidraw/excalidraw": "^0.18.0",
+    "@uppercut-labs/browser-qa-harness": "^1.0.1",
+    "playwright-core": "^1.65.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^6.4.6"
+  }
+}

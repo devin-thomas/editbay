@@ -119,7 +119,7 @@ for (let i = 0; i < RING; i++) {
   bars.push(b); ring.add(b);
 }
 
-// sphere spin: slow drift, a push on "changed my phone", then fast through the flurry
+// sphere spin: slow drift, a push on the lyric swap, then fast through the flurry
 function spinAt(t) {
   const P = CFG.phase;
   return 0.16 * (t - T0) + 1.1 * smooth((t - P.swap1) / 0.7) + 2.8 * smooth((t - P.flurry) / 2.2) + 1.0 * smooth((t - P.swap2) / 0.7);

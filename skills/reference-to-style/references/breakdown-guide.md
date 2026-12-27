@@ -10,4 +10,4 @@
   of its chapters, a memorable final gesture. The style keeps the principles and sources its own signature from the
   brand and the subject.
 - **Quotes:** keep any on-screen text you cite short; describe rather than transcribe.
-- Worked example: examples/style-from-kenn-reel/reference/BREAKDOWN.md in the editbay repository.
+- Worked example: `style-craft-reel`, whose rules and acceptance numbers came from one measured reel.

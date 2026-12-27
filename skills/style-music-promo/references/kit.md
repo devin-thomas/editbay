@@ -1,8 +1,7 @@
 # The HyperFrames kit
 
-Files in [../assets/kit/](../assets/kit/); the complete, working generator they came from (both aspects) is in the
-editbay example `examples/demo-artist-trailer/hf/` (build.py, timeline.js, style.css, vertical.css). The smallest
-complete build from the kit alone was the DemoIdent channel ident (2026-09-29): a ~110-line build.py filled
+Files in [../assets/kit/](../assets/kit/), taken from a finished app trailer in both aspects. The smallest
+complete build from the kit alone was a channel ident (2026-09-29): a ~110-line build.py filled
 `template.html` for 16:9 and 9:16 and passed `hf.py check` and `verify_report` (reel and shorts) with no GPU work.
 
 | file | what it does | reads |
@@ -42,7 +41,7 @@ cues from `echo.json` (`stop.edit`; `hits` only when the artist asked for an ech
   (`openState`), or frame 0 renders the CSS default (black).
 - A `fromTo` renders its from-values when it is created (GSAP `immediateRender`), so a pulse layer sits at its
   from-state until the first hit: pass `immediateRender: false` (the kit's helpers do). The trailer's phone sits 1.6 %
-  large through its intro for this reason (its pulses are created without it); on the DemoIdent ident the mark's ring
+  large through its intro for this reason (its pulses are created without it); on that ident the mark's ring
   measured 522 px instead of 513 and 4.5 px low from frame 0 to the first 808 at T 1.964.
 - The timeline must be inline in `index.html`: moved to an external `timeline.js`, `hf.py check` fails with
   `missing_timeline_registry` (exit 1) even though `window.__timelines` is set there.
@@ -58,10 +57,15 @@ cues from `echo.json` (`stop.edit`; `hits` only when the artist asked for an ech
   its own track.
 - Canvases at 2× their CSS size (`width=3840` for a 1920 layout) keep covers and the waveform sharp, and survive a 4K
   render; the browser renders WebGL on the GPU here (capture ~1 min for 39.5 s at 60 fps).
-- CSS 3D contexts force screenshot capture (fine: 2-3 min per full render on an M5 Max).
+- CSS 3D contexts force screenshot capture (fine: 2-3 min per full render on Apple silicon macOS).
 - `filter: blur()` on a preserve-3d wrapper flattens it: set `filter: "none"` after a blur tween so the edges come back.
 - The layout check flags a per-frame-updated counter as overlapping its label; mark the children
   `data-layout-allow-overlap` after checking a snapshot.
+- Hide and show overlays with opacity, never `visibility` or `autoAlpha`: the runtime owns visibility on timed clips,
+  and toggles on their children vanished after backward seeks. Opacity fromTo pairs with
+  `immediateRender: false` are seek-safe. `hf.py check` fails a visibility toggle (`seek-visibility`).
+- A build script writes clip times as k/fps with 6 decimals (`f"{round(t * fps) / fps:.6f}"`): 3-decimal times land a
+  frame late at 60 fps and a cut opens on one black frame. `hf.py check` fails an off-grid edge (`frame-grid`).
 - `text_check.py` counts a ™ at 0.5 em as text: keep it ≥ the minimum (0.6 em at 46 px).
 - The scene transition into a 3D plate: push the product's own icon to the plate's first-frame size and position,
   blur the last 0.2 s, and cut under a 0.4 s flash.
@@ -70,7 +74,7 @@ cues from `echo.json` (`stop.edit`; `hits` only when the artist asked for an ech
 
 No GPU (or Blender busy): the flat mark, `mark.css` + `K.flatMark("#mark", {reveal: [bar 8, bar 9], hit, echoes:
 hits, bloom: "#bloom"})`, then `K.pulses(bass, claps, "#mark .fm-pulse")`. To crop into an avatar, move the `img` box
-and give `.fm-grey` the same crop (the DemoIdent ident: img left −30 %, top −28 %, 160 %; background-size 160 %,
+and give `.fm-grey` the same crop (for example: img left −30 %, top −28 %, 160 %; background-size 160 %,
 position 50 % 46.67 %).
 
 - Render three test frames (clear, mid-fill with orbit, lockup) at 20 % size before any full render; look for light
@@ -90,7 +94,7 @@ position 50 % 46.67 %).
 
 ## Vertical (9:16)
 
-Devices ~10 % larger than a straight scale and lower (y +200 to +290 px), type in a top band from ~235 px (platform
-headers sit above it), lockup type under the icon at ~1190 px, the waveform along the bottom in the cold open,
-the stage camera at FOV 56. The 3D plates re-rendered at 1080×1920: with sensor fit AUTO the icon keeps its size against
-the short side; stand the cover ring upright and back the camera off while it is up.
+Devices ~10 % larger than a straight scale and lower (y +200 to +290 px), type in a top band from 288 px and key content
+above y 1248 (platform headers and captions cover the rest), lockup type under the icon at ~1190 px, the waveform along
+the bottom in the cold open, the stage camera at FOV 56. The 3D plates re-rendered at 1080×1920: with sensor fit AUTO
+the icon keeps its size against the short side; stand the cover ring upright and back the camera off while it is up.

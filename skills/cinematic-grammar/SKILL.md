@@ -10,7 +10,7 @@ lens, hard side key, cool shadows, match cut out" is buildable and checkable. "M
 
 This skill names the shots; `beat-sheet` decides when they land and `motion-build` builds them. HyperFrames' own skills
 (`/hyperframes-animation` in particular) hold the build rules the grammar points to; install them with
-`npx hyperframes skills update` when they are missing.
+`uv run $EB/tools/hf.py skills update` when they are missing.
 
 ## 1. Intent to choices
 
@@ -19,6 +19,11 @@ Start from what the viewer should *feel* at this beat. Pick one entry per column
 one leading move per shot, with the other choices supporting it.
 
 **Done when:** every beat has a one-line shot spec: `size · move · angle · lens · light · color · exit`.
+
+On a music-led piece, cuts land on meaningful hits and shot lengths vary: strong hits (a drop returning, a section or
+phrase start, snare, kick, bass entry) carry the cuts, and a list of identical lengths reads as mechanical even when
+every cut is on the grid. Get the list from the track (`$EB/tools/beat_grid.py cuts --hits sound/hits.json`, see
+`sound-bed`; `$EB` is the editbay root) and give each shot spec its time.
 
 ## 2. Choices to output
 

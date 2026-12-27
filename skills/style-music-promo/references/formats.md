@@ -36,8 +36,8 @@ says otherwise. Every format ends on the lockup, and 9:16 versions keep the same
 - For idents and intros from a longer song: reveal on the last bar before the hook; the hit is the hook's first
   downbeat (track_map's first bass/drums entrance, "bass enters at beat 32"); stop at the end of that
   bar, before the next vocal, with a plain fade into the stop (`echo_tail.py --fade-from F --stop S`), then 2-4 s of
-  silence or the studio ident's own hit. DemoIdent (cold-read test, made before the owner's ruling, so it used the
+  silence or the studio ident's own hit. One ident (made before that ruling, so it used the
   echo throw): bar 8 reveal (T 0.25), bar 9 hit (T 1.964, the 808 enters), stop T 3.627 (51 ms before bar 10's
-  vocal), "Demo Artist" at T 4.324, last frame 7.3 s.
-- Prefer vocal-free bars for idents and interstitials; the DemoIdent intro's first line (song 9.5 s) was not
+  vocal), the name at T 4.324, last frame 7.3 s.
+- Prefer vocal-free bars for idents and interstitials; one song's first line (song 9.5 s) was not
   ident-safe, so the window moved to bars 8-9, where MAP.md shows no vocals.

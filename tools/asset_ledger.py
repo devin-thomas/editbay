@@ -12,24 +12,76 @@ Usage:
   asset_ledger.py check assets/ledger.json --composition hf/ [--ignore 'brand/shell/snippets/**']
                                                                (every src/href under hf/ that points at a file has an entry;
                                                                generated and stock entries carry a licence; generated
-                                                               entries carry an on-screen label or a reason; nested
+                                                               entries carry an on-screen label or where they are credited; nested
                                                                url() references inside data: URLs are ignored)
+  asset_ledger.py add assets/ledger.json PLATE --kind derived --command "..." --input PATH [--input PATH ...]
+                  [--tool-version blender=4.2]                  how a matte, plate or render was made; python and
+                                                               ffmpeg versions are recorded by themselves
+  asset_ledger.py rebuild assets/ledger.json NAME              run that command again and compare the bytes, so a
+                                                               deleted or cleaned-up derived asset comes back
   asset_ledger.py list assets/ledger.json
+Paths in a derived entry are relative to the project folder (the folder above assets/), where the command runs.
 Kinds: capture (our own screenshot or recording of something), official (a brand's own logo or press asset), stock
-(licensed library media), generated (made by a model: label it), own (made for this project: renders, synthesis).
+(licensed library media), generated (made by a model: label it), own (made for this project: renders, synthesis),
+derived (computed from other files by a command; check fails one without its command and inputs).
 Exit 1 when check finds a gap.
 """
-import argparse, datetime, fnmatch, hashlib, json, os, re, sys
+import argparse, datetime, fnmatch, hashlib, json, os, platform, re, subprocess, sys
 
-KINDS = ("capture", "official", "stock", "generated", "own")
+KINDS = ("capture", "official", "stock", "generated", "own", "derived")
 
 
 def load(path):
-    return json.load(open(path)) if os.path.exists(path) else {"assets": []}
+    return json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {"assets": []}
 
 
 def sha(path):
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
+def project_of(ledger):
+    return os.path.dirname(os.path.dirname(os.path.abspath(ledger)))
+
+
+def versions(command, given):
+    found = {"python": platform.python_version()}
+    if "ffmpeg" in command.lower():
+        from ffpin import VERSION, label
+        found.update(ffmpeg=label(VERSION))
+    for spec in given:
+        name, _, version = spec.partition("=")
+        if not name or not version:
+            raise SystemExit("asset_ledger: --tool-version must be NAME=VERSION")
+        found[name] = version
+    return found
+
+
+def rebuild(ledger, led, name):
+    root = project_of(ledger)
+    entry = next((e for e in led["assets"] if e["kind"] == "derived" and name in (e["file"], os.path.basename(e["file"]))), None)
+    if not entry:
+        raise SystemExit(f"asset_ledger: no derived asset called {name!r} in {ledger}")
+    changed = []
+    for item in entry["inputs"]:
+        path = os.path.join(root, item["file"])
+        if not os.path.isfile(path):
+            changed.append(f"{item['file']} is missing")
+        elif sha(path) != item["sha256"]:
+            changed.append(f"{item['file']} changed since {entry['added']}")
+    for line in changed:
+        print("FAIL", line)
+    if changed:
+        return 1
+    r = subprocess.run(entry["command"], shell=True, cwd=root)
+    out = os.path.join(root, entry["path"])
+    if r.returncode or not os.path.isfile(out):
+        print(f"FAIL {entry['file']}: the command exited {r.returncode}: {entry['command']}")
+        return 1
+    if sha(out) != entry["sha256"]:
+        print(f"FAIL {entry['file']}: rebuilt with different bytes; recorded with {entry['tool_versions']}")
+        return 1
+    print(f"rebuilt {entry['path']}: same bytes")
+    return 0
 
 
 def css_url_refs(text):
@@ -89,23 +141,51 @@ def ignored(path, composition, patterns):
     return any(fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(os.path.basename(rel), p) for p in patterns)
 
 
+def content_gaps(used, entry, composition):
+    """The file on screen is the one that was looked at, and a product shot names how and from what it was captured."""
+    out = []
+    path = next((p for p in (os.path.join(composition, used), os.path.join(composition, "assets", used))
+                 if os.path.isfile(p)), None)
+    again = f"add it again (asset_ledger.py add ... --name {entry['file']}"
+    if path and entry.get("sha256") and sha(path) != entry["sha256"]:
+        out.append(f"{used}: the file changed since it was described; look at it, then {again} --shows ...)")
+    if entry.get("kind") in ("capture", "stock") and not entry.get("shows"):
+        out.append(f"{used}: nothing records what is visible in it; look at its sheet, then {again} --shows ...)")
+    if entry.get("product_shot") and not (entry.get("script") and entry.get("build")):
+        out.append(f"{used}: product shot without its capture script and build; {again} --script ... --build ...)")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     ad = sub.add_parser("add"); ad.add_argument("ledger"); ad.add_argument("file")
-    ad.add_argument("--kind", choices=KINDS, required=True); ad.add_argument("--source", required=True)
+    ad.add_argument("--kind", choices=KINDS, required=True); ad.add_argument("--source", default="")
+    ad.add_argument("--command", dest="made_by", default=""); ad.add_argument("--input", action="append", default=[])
+    ad.add_argument("--tool-version", action="append", default=[])
     ad.add_argument("--license", default=""); ad.add_argument("--label", default=""); ad.add_argument("--prompt", default="")
     ad.add_argument("--tool", default=""); ad.add_argument("--cost-usd", type=float, default=0.0); ad.add_argument("--note", default="")
     ad.add_argument("--name", help="unique path relative to the composition's assets/ directory")
     ad.add_argument("--source-file", default="", help="source recording for a clip segment")
     ad.add_argument("--source-start", type=float); ad.add_argument("--source-end", type=float)
+    ad.add_argument("--shows", default="", help="what is visible in it, written after looking")
+    ad.add_argument("--product-shot", action="store_true", help="footage that shows the product working")
+    ad.add_argument("--script", default="", help="the capture script of a product shot")
+    ad.add_argument("--build", default="", help="the commit or release a product shot was captured from")
     ck = sub.add_parser("check"); ck.add_argument("ledger"); ck.add_argument("--composition", required=True)
     ck.add_argument("--ignore", action="append", default=[], metavar="GLOB",
                     help="ignore an unused composition file or directory (relative glob; repeatable)")
     ls = sub.add_parser("list"); ls.add_argument("ledger")
+    rb = sub.add_parser("rebuild"); rb.add_argument("ledger"); rb.add_argument("name")
     a = ap.parse_args()
     led = load(a.ledger)
+    if a.cmd == "rebuild":
+        sys.exit(rebuild(a.ledger, led, a.name))
     if a.cmd == "add":
+        if a.kind == "derived" and not (a.made_by and a.input):
+            raise SystemExit("asset_ledger: a derived asset needs --command and at least one --input")
+        if a.kind != "derived" and not a.source:
+            raise SystemExit("asset_ledger: --source is required")
         if (a.source_start is None) != (a.source_end is None):
             raise SystemExit("asset_ledger: --source-start and --source-end must be supplied together")
         if a.source_file and a.source_start is None:
@@ -118,6 +198,14 @@ def main():
         entry = {"file": asset_name(a.name or os.path.basename(a.file)), "sha256": digest, "sha256_16": digest[:16], "kind": a.kind, "source": a.source, "license": a.license,
                  "label": a.label, "prompt": a.prompt, "tool": a.tool, "cost_usd": a.cost_usd, "note": a.note,
                  "added": datetime.date.today().isoformat()}
+        entry.update({k: v for k, v in (("shows", a.shows), ("product_shot", a.product_shot), ("script", a.script),
+                                        ("build", a.build)) if v})
+        if a.kind == "derived":
+            root = project_of(a.ledger)
+            relative = lambda path: os.path.relpath(os.path.abspath(path), root).replace(os.sep, "/")
+            entry.update(source=a.source or a.made_by, command=a.made_by, path=relative(a.file),
+                         inputs=[{"file": relative(i), "sha256": sha(i)} for i in a.input],
+                         tool_versions=versions(a.made_by, a.tool_version))
         if a.source_file:
             entry["source_file"] = a.source_file
         if a.source_start is not None:
@@ -130,7 +218,7 @@ def main():
             )
         led["assets"] = [e for e in led["assets"] if e["file"] != entry["file"]] + [entry]
         os.makedirs(os.path.dirname(os.path.abspath(a.ledger)), exist_ok=True)
-        json.dump(led, open(a.ledger, "w"), indent=1)
+        json.dump(led, open(a.ledger, "w", encoding="utf-8"), indent=1)
         print(f"recorded {entry['file']} ({a.kind})")
     elif a.cmd == "list":
         for e in led["assets"]:
@@ -166,6 +254,12 @@ def main():
                     for ref in references(text):
                         if ref and not ref.startswith(("http", "data:", "//", "#")) and not ref.endswith((".html", ".css")):
                             used.add(ledger_key(ref))
+        for entry in led["assets"]:
+            if entry.get("kind") == "derived":
+                if not entry.get("command"):
+                    gaps.append(f"{entry.get('file')}: derived asset without the command that made it")
+                if not entry.get("inputs"):
+                    gaps.append(f"{entry.get('file')}: derived asset without its inputs")
         for key in sorted(duplicate_keys):
             gaps.append(f"{key}: duplicate ledger path")
         for u in sorted(used):
@@ -182,7 +276,9 @@ def main():
             elif e["kind"] in ("stock", "generated", "official") and not e["license"]:
                 gaps.append(f"{u}: {e['kind']} asset without a licence or terms note")
             elif e["kind"] == "generated" and not (e["label"] or e["note"]):
-                gaps.append(f"{u}: generated asset without an on-screen label or a reason for none")
+                gaps.append(f"{u}: generated asset: add --label with its on-screen words, or --note with where the video credits it")
+            if e:
+                gaps += content_gaps(u, e, a.composition)
         segments = []
         for entry in led["assets"]:
             if not entry.get("source_file") or entry.get("source_start") is None or entry.get("source_end") is None:

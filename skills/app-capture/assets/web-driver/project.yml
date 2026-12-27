@@ -1,0 +1,41 @@
+# XcodeGen spec for the web performer: an empty host app plus a UI test bundle that drives Mobile Safari.
+# web_take.sh generates and builds it on first use.
+name: WebDriver
+options:
+  bundleIdPrefix: com.example.webdriver
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  WebDriverHost:
+    type: application
+    platform: iOS
+    sources: [Host]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.webdriver.host
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  WebDriverUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: WebDriverHost
+    settings:
+      base:
+        TEST_TARGET_NAME: WebDriverHost
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.webdriver.uitests
+schemes:
+  WebDriver:
+    build:
+      targets:
+        WebDriverHost: all
+        WebDriverUITests: [test]
+    test:
+      targets: [WebDriverUITests]

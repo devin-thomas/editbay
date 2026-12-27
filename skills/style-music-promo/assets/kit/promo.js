@@ -41,7 +41,7 @@ window.makePromo = function (tl, opts) {
     openState(target, vars) { gsap.set(target, vars); tl.set(target, vars, 0); },
     bloom(sel, t, peak = 0.3) {
       // Additive and accent-tinted (mark.css .fm-bloom: radial gradient, mix-blend-mode screen). A full-frame white
-      // overlay at 0.5 turned the DemoIdent draft's dark frame flat grey on the hit; keep the peak at or under 0.35.
+      // overlay at 0.5 turned an ident's dark frame flat grey on the hit; keep the peak at or under 0.35.
       const p = Math.min(peak, 0.35);
       K.openState(sel, { opacity: 0 });
       tl.set(sel, { opacity: p }, t);

@@ -1,16 +1,35 @@
 ---
 name: app-capture
-description: Capture real app footage for an edit as scripted performances on the iOS Simulator (iPhone and iPad) with the song playing in the app, synced to the soundtrack by the app's own Now Playing clock. Covers the stage (dark, 9:41 status bar, a fresh build), an XCUITest performer that fires taps, flings, typing and play/pause on song time, recording takes, frame-exact alignment of simulator video, sync measurement, touch overlays from the event log, and the pitfalls that cost re-takes. Use when a trailer, sizzle reel, app promo, demo, or music video needs genuine product UI (not mock-ups), especially when the app itself plays the music.
+description: Capture real product footage for an edit. Scripted performances on the iOS Simulator (iPhone and iPad) synced to the soundtrack by the app's own Now Playing clock; a website or web app recorded in real Mobile Safari at 60 fps with one dense scroll; and game or emulator footage from the program's own frame output, without taking focus or making sound. Includes the checks every take passes (wrong scene, repeated or frozen frames, stutter, empty files, private text). Use when a trailer, promo, demo, short, explainer or music video needs genuine product UI, web pages or gameplay rather than mock-ups, or when a web page shot is too small to read on a phone.
 ---
 
 # App capture
 
-The product is the proof: film the real app doing the real thing, and let the app's own clock prove the footage and
-the soundtrack are the same moment. A performance is a UI test that plays the song in the app and then acts on song
-time, so a fling can land on the drop and a pause on the last beat.
+The product is the proof: film the real thing doing the real task, from the current build.
+
+| Footage | Route |
+|---|---|
+| A native iOS app, synced to a song | stages 1-5 below: a UI test plays the song in the app and acts on song time |
+| A website or web app | [Web pages in the simulator](#web-pages-in-the-simulator) |
+| A game or an emulator | [references/game-capture.md](references/game-capture.md) |
 
 Paths: `$EB` is the editbay root, the folder holding `skills/` and `tools/` (`../..` from this skill's folder). Tools run
 as `uv run $EB/tools/<tool>.py`. The performer template is in [assets/driver/](assets/driver/).
+
+## Every take
+
+- Run the real task in the real product. When the edit compresses waiting time, put a "sped up" label on those
+  frames; leave the product's own delays at their real speed everywhere else.
+- Every change on screen has a visible cause (a touch mark, a cursor on the control, text being typed) and the take
+  runs on to its result.
+- Name the subject of each take and give it a time box in minutes; a ten-second shot is not an afternoon.
+- Record the build (commit or release) and the source address with the file in the asset ledger.
+- Check it, then look at it on a contact sheet:
+
+```bash
+uv run $EB/tools/sim_take.py check takes/A1.mov --scene stills/expected.png --motion 3.0:7.5 --max-hold 4
+uv run $EB/tools/leak_check.py takes/A1.mov --patterns privacy.txt
+```
 
 ## 1. Set the stage
 
@@ -28,11 +47,11 @@ as `uv run $EB/tools/<tool>.py`. The performer template is in [assets/driver/](a
 
 ## 2. Write the performance
 
-Copy `assets/driver/` into the project (`driver/`), set `APP_BUNDLE_ID`, adapt `startSong()` to the app's path to the
-track, and write one `testTake…` per take from the edit's beat sheet: the shots you need, each at a song time.
-The base class skips XCTest's idle waits (without this every gesture lands 1-2 s late while music plays), logs every
-action, schedules with `at(song_seconds)`, and refines song zero from the Now Playing clock. Patterns, helpers and the
-traps that cost takes: [references/performance-driver.md](references/performance-driver.md).
+Copy `$EB/skills/app-capture/assets/driver/` into the project (`driver/`), set `APP_BUNDLE_ID`, adapt `startSong()` to
+the app's path to the track, and write one `testTake…` per take from the edit's beat sheet: the shots you need, each at
+a song time. The base class skips XCTest's idle waits (without this every gesture lands 1-2 s late while music plays),
+logs every action, schedules with `at(song_seconds)`, and refines song zero from the Now Playing clock. Patterns,
+helpers and the traps that cost takes: [references/performance-driver.md](references/performance-driver.md).
 
 **Done when:** each needed shot has a scheduled action in a take, and a dry run passes (`xcodegen generate`, then a probe
 test printing `app.debugDescription` for the screens you touch).
@@ -73,8 +92,34 @@ OCR the in-app clock or listen counter off rendered frames and compare with the 
 
 **Done when:** the render's sync gate passes on every Now Playing shot, and the touch overlays sit on real taps.
 
+## Web pages in the simulator
+
+Real Safari draws the mobile layout, so text that is unreadable as desktop footage reads on a phone. Needs a Mac with
+Xcode, an iOS runtime and `xcodegen`; use a simulator device of its own so other work's simulators stay untouched.
+Deploy first and record the public address: `web_take.sh` fails a local one, and the leak check reads the frames.
+
+```bash
+ACTIONS="wait:1;drag:up:900:4;wait:1;tap:Get started;wait:2" BUILD=<commit> \
+  $EB/skills/app-capture/assets/web-driver/web_take.sh takes/w1.mp4 12 https://example.com/pricing
+uv run $EB/tools/sim_take.py events --clock takes/w1.clock --events takes/w1.events --offset 0 --json takes/w1.touch.json
+uv run $EB/tools/sim_take.py check takes/w1.mp4 --seconds 12 --fps 60 --motion 1.5:6.0
+```
+
+- **One dense gesture per scroll.** `drag:up:<points>:<seconds>` is a press-drag at constant speed, touching only the page;
+  over about 520 points it becomes several with a short rest between, the way a thumb scrolls. It holds at
+  the end. 200-300 points a second reads as deliberate. Several coarse swipes read as hard steps, and opening `#anchor`
+  addresses jumps with a blank flash.
+- **60 fps** (24 for a cinematic or music piece). The recorder writes a frame only when the screen changes; the script
+  holds frames to a constant rate. `check --motion A:B` over the gesture fails stutter and jumps.
+- **Cut from frames.** Effects show on screen about 0.6 s after their logged time and taps about 1.4 s after (measured
+  with XCUITest, which waits for the page to idle).
+- A smooth pan over a full-page screenshot in the composition is the other smooth route for a page with nothing to tap.
+
+**Done when:** the take is `seconds x fps` frames, passes `check` and the leak check, and every tap shows its result.
+
 ## Checklist
 
+- [ ] Every take: real task, visible cause and result, `check` and leak check pass, build and address in the ledger
 - [ ] Fresh build, dark, 9:41, brand bugs fixed before filming
 - [ ] Performer skips quiescence; takes schedule on song time; events logged
 - [ ] Takes looked at on sheets; runner icon patched if the home screen shows

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mobile Readability"
+  short_description: "Measure screen text at phone size and fix the shots that do not read"
+  default_prompt: "Use $editbay:mobile-readability to check that the screen footage in this cut reads on a phone, and fix the shots that do not."

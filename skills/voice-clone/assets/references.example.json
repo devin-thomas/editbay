@@ -1,0 +1,9 @@
+{
+  "id": "creator-voice",
+  "references": [
+    {"id": "ref-short", "label": "neutral, first sentence", "raw": "neutral.wav", "start_s": 0.31, "end_s": 5.42,
+     "text": "Exactly the words said between those two times, including anything said differently from the plan."},
+    {"id": "ref-long", "label": "neutral, first two sentences", "raw": "neutral.wav", "start_s": 0.31, "end_s": 11.36,
+     "text": "Exactly the words said between those two times, including anything said differently from the plan. Then the second sentence of the same passage, up to the pause after it."}
+  ]
+}

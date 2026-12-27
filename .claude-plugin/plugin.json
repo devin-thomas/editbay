@@ -1,6 +1,6 @@
 {
   "name": "editbay",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "description": "Agent skills for editing and making videos with a coding agent, built on HyperFrames: transcribe, cut, plan the beats, build, verify, deliver; plus film grammar, blind critic rounds, a gated short-form clip pipeline, reference-to-style and skill retros.",
   "author": {
     "name": "Devin Thomas",
@@ -22,7 +22,8 @@
     "film-grammar",
     "critic",
     "short-form",
-    "clips"
+    "clips",
+    "voice-cloning"
   ],
   "skills": [
     "./skills/video-director",
@@ -30,20 +31,27 @@
     "./skills/transcript-reconcile",
     "./skills/rough-cut",
     "./skills/voiceover",
+    "./skills/voice-clone",
     "./skills/beat-sheet",
     "./skills/broll-sourcing",
+    "./skills/diagram-build-up",
     "./skills/sound-bed",
+    "./skills/branded-logos",
     "./skills/cinematic-grammar",
     "./skills/motion-build",
     "./skills/render-verify",
     "./skills/film-critic",
     "./skills/delivery-pack",
+    "./skills/thumbnail",
     "./skills/short-form-clip-pipeline",
     "./skills/reference-to-style",
     "./skills/style-music-promo",
+    "./skills/style-music-video",
     "./skills/app-capture",
+    "./skills/mobile-readability",
     "./skills/style-craft-reel",
     "./skills/style-edit-talks-back",
-    "./skills/skill-retro"
+    "./skills/skill-retro",
+    "./skills/fmv-cutscene"
   ]
 }

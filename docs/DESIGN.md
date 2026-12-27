@@ -15,69 +15,97 @@ the operator:
 
 | Layer | Owner | Examples |
 |---|---|---|
-| Direction | editbay | the edit brief, the beat sheet, brand and style precedence, human boundaries |
+| Direction | editbay | the edit brief, the beat sheet, brand and style precedence, revision rounds |
 | Measurement | editbay | transcripts reconciled across models, cut rhythm, beat grids, palettes, face zones, loudness |
 | Machines | editbay | GPU host for ASR/TTS, local renders, cookies for downloads, credential names |
 | Composition and render | HyperFrames skills | HTML timelines, GSAP, registry blocks, captions, `render` |
-| Verification | both | `hyperframes check` for the DOM; editbay for the encoded file, the footage, the ear |
+| Verification | both | `hf.py check` for the DOM; editbay for the encoded file, the footage, the ear |
 | Memory | editbay | style skills from references, retro notes folded back into skills |
 
 ## The loop
 
 ```
-intake ──> transcribe ──> cut ──> beat sheet ──> build ──> verify ──> deliver
-   │            │                     ▲            │          │
-   │            └── word timings ─────┘            │          └──> retro ──> update the skill
-   └── reference video ──> reference-to-style ──> style skill ─┘
+request ──> brief ──> intake ──> transcribe ──> cut ──> lock ──> beat sheet ──> build ──> verify ──> deliver ──> retro
+              │                      │                               ▲            ▲           │          │
+              │                      └───────── word timings ────────┘            │           │          └──> update the skill
+              └── reference video ──> reference-to-style ──> style skill ─────────┤           │
+                                                                                  └── notes ──┘  (revision round)
 ```
 
-Each stage writes files into one project folder, so any stage can be re-entered and any claim checked.
+Each stage writes files into one project folder, so any stage can be re-entered and any claim checked. The brief is the
+creator's own sentences: each names the file that delivers it, the first deliverable they name is built first, and the run
+ends when every one of those files exists (`tools/edit_brief.py`). A complete rough version reaches the creator by a
+clock time, before any polish, and the cut is locked before graphics are built on it.
 
 ## Skills
 
 | Skill | Owns | Main outputs |
 |---|---|---|
-| `video-director` | Turning a request into a brief, a route, and a run with checkpoints | `EDIT.md`, `HUMAN_QUEUE.md` |
+| `video-director` | Turning a request into a brief, a route, a first draft, and revision rounds, to finished files | `request.md`, `EDIT.md`, `HUMAN_QUEUE.md` |
 | `footage-intake` | Getting sources in and looking at them | `media/inventory.json`, contact sheets, 16 kHz WAVs, proxies |
 | `transcript-reconcile` | Word-timed transcripts you can trust (multi-pass, glossary, evidence) | `transcript/*.json`, `.words.json`, `.srt`, `.md`, corrections log |
-| `rough-cut` | Removing flubs, retakes, dead air, and filler on word boundaries, frame-exact | `cut/edl.json`, `cut.mp4`, `cut.fcpxml`, keep list |
+| `rough-cut` | Removing flubs, retakes, dead air, and filler on word boundaries, frame-exact | `cut/edl.json`, `cut.mp4`, `cut.fcpxml`, keep list, `LOCK.json` |
+| `voiceover` | Script to checked narration, sentence by sentence | `narration/`, `words.words.json` |
+| `voice-clone` | A narration voice from a recording: references, audition, approval, profile | `profile.json`, `audition.html` |
 | `beat-sheet` | Anchoring every visual event to a spoken word or a musical beat | `beats/BEATS.md`, `beats.json`, beat grid |
+| `cinematic-grammar` | A mood as named shot choices | a shot spec per beat |
+| `branded-logos` | Official logos on the word that names them | logo cues |
+| `diagram-build-up` | A board or diagram that builds in the order it is spoken | cues, clips |
 | `motion-build` | editbay's HyperFrames conventions: overlays that respect the face, legibility, brand tokens | `hf/` project |
 | `sound-bed` | Music, SFX, ducking, loudness to target | `sound/mix.wav`, stems, `loudness.json` |
+| `app-capture` | Real app footage from a scripted performance | aligned takes |
 | `broll-sourcing` | Screen recordings, screenshots, official logos, optional generation, with provenance | `assets/`, `assets/ledger.json` |
 | `render-verify` | The verification loop on the rendered file, with evidence and a repair budget | `qa/REPORT.md`, strips, sheets |
-| `delivery-pack` | Masters, review copies, vertical cut, captions, chapters, thumbnails, manifest | `deliver/` |
+| `mobile-readability` | Text and controls that read on a phone | a measured report |
+| `film-critic` | A blind second opinion in up to three rounds | `qa/critic/` |
+| `delivery-pack` | Masters, phone copies, vertical cut, captions, chapters, review page, manifest | `deliver/`, `review/` |
+| `thumbnail` | Thumbnails at platform size, checked small | `thumbs/out/` |
+| `short-form-clip-pipeline` | Many short posts from long footage, on a schedule | clips, scoreboard |
 | `reference-to-style` | Measuring a reference video and writing a reusable style skill from it | a new `style-*` skill |
 | `skill-retro` | Folding feedback and QA findings back into the skills that produced them | `RETRO.md`, skill edits, changelog |
 
-A style skill (for example `style-signal-reel`) is the output of `reference-to-style`: a grammar, a measured
-breakdown, templates, and its own acceptance numbers.
+Style skills hold a grammar, a measured breakdown, a planning recipe and acceptance numbers. `reference-to-style` writes
+them. Each has a status line with the creator's verdict on its proof piece, because an edit can match a reference's numbers
+and still be one the creator dislikes.
+
+| Style | For |
+|---|---|
+| `style-music-video` | A music video from performance takes, cut on weighted hits |
+| `fmv-cutscene` | A pre-rendered story cutscene for a game |
+| `style-music-promo` | A product promo, intro, outro or ident on a supplied song |
+| `style-craft-reel` | A 12-20 s motion reel around one brand motif |
+| `style-edit-talks-back` | A talking head where the edit answers the host |
 
 ## Precedence
 
-1. **Brand profile** (hard constraints: palette, fonts, forbidden devices, loudness, voice rules).
+1. **Brand profile** (hard constraints: palette, fonts, forbidden devices, voice rules). Loudness comes from the delivery
+   profile, which the mix, the remux, verification and delivery all read.
 2. **Style skill** (grammar learned from references).
 3. **The request** (one-off direction).
-4. **Agent taste** (fills gaps; must be named in the plan so it can be vetoed).
+4. **Agent taste** (fills gaps; named in the plan so the creator can change it).
 
-When a style asks for something the brand forbids (HUD numbers, particles, glitch, orange), the brand wins and
-the plan says so.
+When a style asks for something the brand forbids (HUD numbers, particles, glitch, orange), the brand wins and the plan
+names the replacement device.
 
 ## Project folder contract
 
 ```
 <project>/
-  EDIT.md          brief: goal, audience, sources, deliverables, brand, style, mode, boundaries
-  HUMAN_QUEUE.md   only real boundaries: spend, sign-ins, voice likeness, publishing, final taste
+  request.md       the creator's messages, word for word
+  EDIT.md          brief: each sentence with its file and build order, the piece, hooks, inputs, times, round diary
+  outline.md       on-camera pieces: hook, why it matters, key points
+  HUMAN_QUEUE.md   a short list of ready-made choices, each prepared so one answer finishes it
   media/           sources (or links to them), proxies, inventory.json, sheets/
   transcript/      reconciled transcript + glossary + corrections log
-  cut/             edl.json, cut.mp4, cut.fcpxml
+  cut/             edl.json, KEEP-LIST.md, words.cut.json, cut.mp4, cut.fcpxml, JUMPS.json, LOCK.json, review/
+  privacy.txt      words that must never be readable in the video
   beats/           BEATS.md (human), beats.json (machine), grid.json (music-led)
   assets/          ledger.json + images/ clips/ logos/ fonts/
-  sound/           music, sfx, stems, mix.wav, loudness.json
+  sound/           music, sfx, mix.wav, mix.wav.loudness.json, mix.wav.stems/
   hf/              HyperFrames project (index.html, compositions/, assets symlinked or copied)
   renders/         draft/, review/, master/
   qa/              REPORT.md + evidence
+  review/          notes.json: the creator's notes, each open or done with its evidence
   deliver/         final files, captions, chapters, thumbnails, manifest.json (sha256)
   RETRO.md         what to keep, what to change, which skill it belongs to
 ```
@@ -94,30 +122,22 @@ Brand profiles are JSON (`brands/_template.json`); personal brands live in `~/.c
 
 ## Verification contract
 
-- **Automated gates** run on every render: `hyperframes check` (DOM: layout, contrast, motion sidecars),
-  `tools/av_qa.py` (encoded file: spec, black, freeze, silence, pops, A/V length),
-  `tools/loudness.py` (target and true peak on the delivered file), `tools/beat_grid.py align` (cuts on the
-  grid, music-led pieces), the face keep-clear check (overlays vs. `tools/faces.py` zones), captions vs. the
-  reconciled transcript.
-- **Visual gate**: one overview sheet (2 fps for pieces under 60 s) and a strip at every cut, read at phase
-  boundaries, not per frame. Attached images re-price the context: batch them.
-- **Repair budget**: two autonomous repair passes per finding, then it goes to `HUMAN_QUEUE.md` with the
-  timestamp and the evidence file.
-- **Honest labels**: generated media is labelled as generated and never presented as evidence; unperformed
-  checks are reported as pending, never as passed.
+`verify_report.py VIDEO` runs every gate the video has a part for and answers PASS or the faults with their next commands
+(`skills/render-verify/references/gates.md`). The agent then looks at every shot and writes what it shows. A repair is proven
+to change only its ranges. Every gate has a planted fault in `tests/gates/`. Generated media is labelled as generated.
 
 ## Privacy and cost
 
 - `hyperframes snapshot --describe false` always: with a Gemini key in the environment, describe mode sends
   frames to Gemini.
-- Telemetry off (`HYPERFRAMES_SKIP_SKILLS=1` for scaffolding in CI-like runs, `hyperframes telemetry disable`
-  only with the user's consent since it is persistent).
-- Paid generation (kie.ai, Kling, Veo, Suno, ElevenLabs) is opt-in per run, with an estimate written to
-  `HUMAN_QUEUE.md` before the first call. Local and free paths come first: procedural SFX and beds, local
-  TTS, own captures.
+- Telemetry off: `tools/hf.py` turns it off for every call, and sharing a project needs `--allow-upload`.
+- Local and free paths come first: procedural SFX and beds, local TTS, own captures. Paid generation (kie.ai, Kling, Veo,
+  Suno, ElevenLabs) is a priced choice in `HUMAN_QUEUE.md` beside the free version already in the cut, and starts on the
+  creator's yes.
 
 ## Portability
 
 Every skill works in Claude Code and Codex: `SKILL.md` (name + description frontmatter) plus
 `agents/openai.yaml`. Tools are Python with inline `uv` metadata (`uv run tools/x.py`), so they run the same on
-macOS and Windows. Skills name tools by path relative to the plugin root.
+macOS and Windows. Skills name tools by path relative to the plugin root. Every tool, and HyperFrames through
+`tools/hf.py`, runs one pinned ffmpeg (`tools/ffpin.py`: env, then config, then the first recent enough on PATH).

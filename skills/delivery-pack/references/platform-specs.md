@@ -10,6 +10,14 @@
   `Large -scale`.
 - **Shorts:** vertical or square, up to 3 minutes. Keep text inside the middle of the frame: the right edge carries
   buttons and the bottom carries the caption and channel line (safe-zone figures are third-party guidance, unverified).
+  A Short over 1 minute with an active copyright claim is blocked worldwide
+  ([three-minute Shorts](https://support.google.com/youtube/answer/15424877)), so check the music licence or keep a
+  Short with third-party music at 60 s. `deliver.py --platform youtube-shorts --credit "Music: ..."` says so.
+- **Copy limits** `deliver.py` checks: YouTube title 100 and description 5,000 characters, TikTok and Instagram
+  captions 2,200, X 280 (a link counts 23), Bluesky 300, Threads 500, LinkedIn 3,000.
 - **Thumbnails:** 1280x720 (16:9), JPG or PNG under 2 MB. Frame candidates are a start; designed ones perform better.
-- **Disclosure:** state synthetic or cloned voices and realistic generated media in the description; YouTube also has an
-  altered-or-synthetic content setting at upload.
+- **Disclosure** of a cloned voice is set per platform in the voice's config entry ([disclosure by
+  platform](../../voice-clone/references/disclosure.md)): in the description or caption, on screen, or by the platform's
+  upload setting where it has one (YouTube's altered or synthetic content). A `--disclosure` line for generated media
+  goes in the caption of the platforms whose `disclosure` is `"caption"`. Read each platform's current policy for the
+  kind of media in the video.

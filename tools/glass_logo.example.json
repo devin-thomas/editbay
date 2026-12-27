@@ -1,5 +1,5 @@
 {
- "_about": "Demo Artist trailer (2026-09-29): the aqua app icon, empty glass swaying on the intro, filling bar by bar with the release covers orbiting, a spin, a dive into the liquid, then the lockup on the in-app pause with the echo repeats pulsing the backdrop. Times are trailer seconds at 125 BPM (beat k at 1.5 + 0.48k). Paths resolve against --root, the run folder; glow_envelope is 0.75 + 0.9 mel + 0.6 vox from the song's stem features at 30 samples/s.",
+ "_about": "Music app trailer (2026-09-29): the aqua app icon, empty glass swaying on the intro, filling bar by bar with the release covers orbiting, a spin, a dive into the liquid, then the lockup on the in-app pause with the echo repeats pulsing the backdrop. Times are trailer seconds at 125 BPM (beat k at 1.5 + 0.48k). Paths resolve against --root, the run folder; glow_envelope is 0.75 + 0.9 mel + 0.6 vox from the song's stem features at 30 samples/s.",
  "logo": "blender/avatar-alpha.png",
  "accent": "#4dffff",
  "shape": "squircle",

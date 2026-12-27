@@ -19,6 +19,8 @@ import numpy as np
 import soundfile as sf
 from scipy import signal
 
+from output_path import output_path
+
 SR = 48000
 
 
@@ -149,7 +151,7 @@ def finish(x, rng, width=0.15):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", required=True); ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--out", type=output_path, required=True); ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--only"); ap.add_argument("--list", action="store_true"); ap.add_argument("--preview", action="store_true")
     a = ap.parse_args()
     if a.list:

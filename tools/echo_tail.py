@@ -1,34 +1,35 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10,<3.14"
-# dependencies = ["librosa>=0.10", "numpy", "scipy", "soundfile"]
+# dependencies = ["librosa>=0.10", "numpy", "scipy", "soundfile", "uppercut-beat-grid[librosa]>=1.3.0"]
 # ///
-"""A music bed that ends on an event (an in-app pause, a hard cut): a plain fade into it, a fade after it, or an
-echo throw.
+"""A music bed that ends on an event (an in-app pause, a hard cut): a plain fade into it, a fade after it, or, when the
+creator asks for one, an echo throw.
 
 Usage:
-  echo_tail.py SONG --out music.wav --stop S (--bpm 124.987 | --map map.json) [--start 0] [--place 0] [--duration S]
-               [--repeats 8] [--first 0.92] [--feedback 0.63] [--throw 0.5] [--reverb 0.55] [--gain 0]
-               [--json echo.json]
+  echo_tail.py SONG --out music.wav --stop S [--fade-from F] [--start 0] [--place 0] [--duration S] [--gain 0]
   echo_tail.py SONG --out music.wav --stop S (--bpm B | --map map.json) --fade-bars N [--beats-per-bar 4] ...
-  echo_tail.py SONG --out music.wav --stop S --fade-from F [--start 0] [--place 0] [--duration S] [--gain 0]
-  --stop    song seconds where the music stops (echo) or starts fading (--fade-bars).
+  echo_tail.py SONG --out music.wav --stop S --echo (--bpm 124.987 | --map map.json) [--repeats 8] [--first 0.92]
+               [--feedback 0.63] [--throw 0.5] [--reverb 0.55] [--json echo.json]
+  --stop    song seconds where the music stops (--echo) or reaches silence (--fade-from), or starts fading
+            (--fade-bars).
   --place   edit seconds where song time --start lands; the stop lands at place + stop - start (printed).
   --map     a track_map.py JSON; its period sets the echo spacing and bar length.
 
-Echo mode: the dry song from --start to --stop at --place, with an 8 ms fade at the stop (no click). The last
---throw seconds before the stop go to an echo bus and repeat every beat: repeat k (1..--repeats) ends k beats after
-the stop, at gain first x feedback^(k-1), low-passed at max(700, 5200 / (1 + 0.55 k)) Hz (each darker), high-passed
-at 180 Hz, panned 35 % to alternating sides. The bus, plus 0.35 x the last 0.6 s of the dry song, feeds a synthetic
-stereo reverb (decaying noise, RT60 2.6 s, 2.8 s long, low-passed at 3.8 kHz, fixed seed) mixed at --reverb.
-Fade mode: the song runs past --stop for N bars under a raised-cosine fade to silence (the plain "fade after the
-second sixteen").
-Fade-into mode (--fade-from F): the song plays untouched to song second F, then a plain linear fade reaches zero at
---stop; nothing follows (no echo, no reverb, no tempo needed). This is the default ending for an artist's own song:
-the Demo Artist owner rejected the echo throw ("an echo I didn't personally add to the song") and asked for "a normal
-fade" on 2026-09-29. The trailer: --fade-from 30.04 (the end of "had to change my phone.") --stop 31.313 (the in-app
-pause) --place 1.442: a 1.27 s fade, peaks -3.9 / -10.9 / -20.1 dBFS at T 31.5 / 32.0 / 32.4 after the mix, digital
-zero from the pause on.
+Default (fade into the stop): the song plays untouched to song second F (--fade-from, default 1.3 s before the stop),
+then a plain linear fade reaches zero at --stop; nothing follows: no echo, no reverb, no tempo needed. Nothing is
+added to a supplied song and nothing sounds before its first note. An echo the artist did not put
+in the song is a change to the song, so it is not the default. An example, a 39.5 s trailer: --fade-from 30.04
+(the end of the last lyric line) --stop 31.313 (the in-app pause) --place 1.442: a 1.27 s fade, peaks -3.9 /
+-10.9 / -20.1 dBFS at T 31.5 / 32.0 / 32.4 after the mix, digital zero from the pause on.
+Fade after (--fade-bars N): the song runs past --stop for N bars under a raised-cosine fade to silence (the plain
+"fade after the second sixteen").
+Echo throw (--echo, for a bed of your own, or a creator who asked for it): the dry song from --start to --stop at
+--place, with an 8 ms fade at the stop (no click). The last --throw seconds before the stop go to an echo bus and
+repeat every beat: repeat k (1..--repeats) ends k beats after the stop, at gain first x feedback^(k-1), low-passed at
+max(700, 5200 / (1 + 0.55 k)) Hz (each darker), high-passed at 180 Hz, panned 35 % to alternating sides. The bus, plus
+0.35 x the last 0.6 s of the dry song, feeds a synthetic stereo reverb (decaying noise, RT60 2.6 s, 2.8 s long,
+low-passed at 3.8 kHz, fixed seed) mixed at --reverb.
 Writes 48 kHz stereo 24-bit WAV. Duration defaults to the end of the tail (last echo + reverb, or the fade end).
 Levels are not normalised (leave loudness to the mix); --gain scales the song at load, samples over 0 dBFS are
 counted and a --gain that clears them is suggested. A bed that starts mid-song (--start > 0) fades in over 8 ms.
@@ -37,7 +38,7 @@ counted and a --gain that clears them is suggested. A bed that starts mid-song (
 throw's strongest onset (spectral flux on the song, searched 30 ms after the throw starts to 10 ms before the stop).
 Key lockup type to hits[1..3] (repeats 2-4), not to the windows.
 
-Measured 2026-09-29 against the Demo Artist trailer's hand-built sound/music.wav ("Changed My Phone" remix,
+Measured 2026-09-29 against a trailer's hand-built sound/music.wav (echo mode, song A,
 --stop 31.313 --place 1.442 --duration 39.5 --bpm 124.987 --first 0.92 --feedback 0.63): bit-identical (sample max
 difference 0.0; per-0.25 s RMS max difference 0.000 dB over the 143 non-silent windows of 158). Stop at T 32.755,
 echoes end at T 33.235, 33.715 ... 36.595 (gains 0.92 -> 0.036). The MP3 decodes with inter-sample overs (peak
@@ -46,15 +47,23 @@ echoes end at T 33.235, 33.715 ... 36.595 (gains 0.92 -> 0.036). The MP3 decodes
 Negative controls: --stop past the end of the song (or a fade running past it) exits 1 naming the song length.
 Re-measured 2026-09-29 after a cold-read test: with --gain -1.5 the output equals the trailer's rebuilt
 sound/music.wav sample for sample (0 of 1,896,000 frames differ; gain applied after the tail differed by 1 LSB in
-10,843 samples), and --gain 0 equals the previous version exactly. Hits: on the DemoIdent ident bed (--start 12.033
+10,843 samples), and --gain 0 equals the previous version exactly. Hits: on song B's ident bed (--start 12.033
 --stop 15.41 --place 0.25, 140.018 BPM) tau = 0.340 s (the kick on beat 35.5) and hits 3.896, 4.324 ... 6.895 sit
 within 3.9 ms of onsets measured on the written bed (8 of 8); on the trailer bed 7 of 8 within 5 ms (the 8th,
 gain 0.036, is under the reverb). The trailer had keyed its type to stop + k beats, 0.31 s after these hits. Fade-in:
-the DemoIdent bed stepped from 0 to 0.051 in one sample at T 0.25; now its largest step in the first 2 ms is 0.021.
+song B's bed stepped from 0 to 0.051 in one sample at T 0.25; now its largest step in the first 2 ms is 0.021.
 """
 import argparse, json, math, sys
 
 import numpy as np
+from output_path import output_path
+
+try:
+    from uppercut_beat_grid import prepare_numba_cache
+except ImportError:
+    from kitshim import rerun
+    rerun(__file__, "uppercut-beat-grid[librosa]>=1.3.0")
+prepare_numba_cache()    # before librosa
 
 SR = 48000
 IR_SECONDS = 2.8
@@ -99,7 +108,7 @@ def add(dst, src, at):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("song")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", type=output_path, required=True)
     ap.add_argument("--stop", type=float, required=True, help="song seconds: the stop (or the fade start)")
     ap.add_argument("--start", type=float, default=0.0, help="song seconds the bed starts from")
     ap.add_argument("--place", type=float, default=0.0, help="edit seconds where --start lands")
@@ -113,17 +122,21 @@ def main():
     ap.add_argument("--throw", type=float, default=0.5, help="seconds before the stop that repeat")
     ap.add_argument("--reverb", type=float, default=0.55, help="reverb return level")
     ap.add_argument("--fade-bars", type=float, help="fade the song out over N bars after --stop instead")
-    ap.add_argument("--fade-from", type=float, help="song seconds: plain linear fade from here to zero at --stop")
+    ap.add_argument("--fade-from", type=float,
+                    help="song seconds: plain linear fade from here to zero at --stop (default: 1.3 s before it)")
+    ap.add_argument("--echo", action="store_true", help="an echo throw and reverb at the stop (adds sound to the song)")
     ap.add_argument("--beats-per-bar", type=int, default=4)
     ap.add_argument("--gain", type=float, default=0.0, help="dB applied to the whole bed (headroom for hot masters)")
-    ap.add_argument("--json", help="write the stop, echo times and settings here")
+    ap.add_argument("--json", type=output_path, help="write the stop, echo times and settings here")
     a = ap.parse_args()
 
-    if a.fade_from is not None and a.fade_bars:
-        sys.exit("--fade-from and --fade-bars are different endings; pass one")
-    if a.fade_from is None and not (a.bpm or a.map):
-        sys.exit("--bpm or --map is required for the echo and --fade-bars endings")
-    D = json.load(open(a.map))["period"] if a.map else (60.0 / a.bpm if a.bpm else None)
+    if sum(bool(x) for x in (a.fade_from is not None, a.fade_bars, a.echo)) > 1:
+        sys.exit("--fade-from, --fade-bars and --echo are different endings; pass one")
+    if not (a.echo or a.fade_bars) and a.fade_from is None:
+        a.fade_from = max(a.start, a.stop - 1.3)
+    if (a.echo or a.fade_bars) and not (a.bpm or a.map):
+        sys.exit("--bpm or --map is required for the --echo and --fade-bars endings")
+    D = json.load(open(a.map, encoding="utf-8"))["period"] if a.map else (60.0 / a.bpm if a.bpm else None)
     y = load(a.song) * 10 ** (a.gain / 20)     # gain at load, as the trailer's bed was built (bit-exact at -1.5 dB)
     song_dur = y.shape[1] / SR
     fade_s = a.fade_bars * a.beats_per_bar * D if a.fade_bars else 0.0
@@ -134,7 +147,7 @@ def main():
         sys.exit(f"need 0 <= --start ({a.start:g}) < --stop ({a.stop:g})")
     if a.fade_from is not None and not a.start <= a.fade_from < a.stop:
         sys.exit(f"--fade-from {a.fade_from:g} must be in [--start {a.start:g}, --stop {a.stop:g})")
-    if not fade_s and a.fade_from is None and not 0 < a.throw <= a.stop - a.start:
+    if a.echo and not 0 < a.throw <= a.stop - a.start:
         sys.exit(f"--throw {a.throw:g} s must be > 0 and fit between --start and --stop")
 
     stop_T = a.place + a.stop - a.start
@@ -235,7 +248,7 @@ def main():
         print(f"warning: {over} samples over 0 dBFS clip in the 24-bit file (decoded MP3s often have inter-sample "
               f"overs); --gain {-math.ceil((report['peak_dbfs'] + 0.1) * 2) / 2:g} clears them")
     if a.json:
-        json.dump(report, open(a.json, "w"), indent=1)
+        json.dump(report, open(a.json, "w", encoding="utf-8"), indent=1)
 
 
 if __name__ == "__main__":

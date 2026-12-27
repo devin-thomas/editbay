@@ -1,80 +1,118 @@
 ---
 name: video-director
-description: Entry point for making or editing a video with editbay. Turns a request into an edit brief (goal, audience, sources, deliverables, brand, style, voice and consent, mode, human boundaries), routes it through the editbay steps or a HyperFrames workflow, plans which machine does what, sets a goal condition the run must prove with printed evidence, sets a stop time, a render budget and a review-round cap, and runs the chain once with checkpoints to delivery and a retro. Use when asked to edit a video, cut and package footage, make a reel, explainer, short, or motion piece, or "do the whole thing" from a file, URL, or idea.
+description: Entry point for making or editing a video with editbay. Quotes the request sentence by sentence into a brief where each sentence names the file that delivers it, gathers the inputs with working stand-ins, picks the route (talking head, on-camera outline, explainer, short, music video, promo, reel, clip page, 3D scenes), gets a watchable draft out by a clock time, locks the cut before graphics, runs revision rounds from the creator's notes, and ends when every sentence points at a finished file. Use when asked to edit a video, cut and package footage, make a reel, explainer, short, trailer, or motion piece, plan a video to record, change a video already delivered, or "do the whole thing" from a file, URL, or idea.
 ---
 
 # Video director
 
-One request, one brief, one pass through the chain: intake, transcript, cut, voice, beat sheet, sound, sources, build, verify, deliver,
-retro. The director decides what applies, keeps the creator's boundaries, and never calls a step done without its
-evidence.
+The request is the plan. Every sentence the creator wrote gets a file that delivers it and a place in the build, and
+the run ends when all of those files exist.
 
-Paths: `$EB` is the editbay root, the folder holding `skills/` and `tools/` (`../..` from this skill's folder). Machine facts come from
-`~/.config/editbay/config.json`.
+Paths: `$EB` is the editbay root, the folder holding `skills/` and `tools/` (`../..` from this skill's folder). Tools
+run as `uv run $EB/tools/<tool>.py`. Machine facts come from `~/.config/editbay/config.json`. On Windows, or when a
+step runs over ssh, read [references/windows-and-ssh.md](references/windows-and-ssh.md) first.
 
-## 1. Write the brief
+## 1. Start or resume
 
-Fill `EDIT.md` from the request ([references/edit-brief.md](references/edit-brief.md)). A good edit request carries:
-the source, the tool, a style in a few words, the order of work, beats tied to spoken phrases and screen places,
-legibility treatments, what the agent may source or generate, the point of the piece, and how it proves itself. Ask
-only for what cannot be inferred: usually the brand, the voice, and the deliverables. Record voice-clone consent and
-any spend in `HUMAN_QUEUE.md`.
+```bash
+uv run $EB/tools/version_check.py
+```
 
-**Done when:** `EDIT.md` names goal, audience, sources, deliverables and profiles, brand, style, voice, mode, and
-boundaries, and nothing in it contradicts the brand profile.
+It exits 1 when this copy is old: run the update command it prints, and use the newer `$EB` it names for this session.
 
-## 2. Route
+Resuming a project: read the last entry under `## Rounds` in `EDIT.md`, then `review/notes.json`, before touching
+anything. Settled choices stay settled; continue from the open notes. A change to a video the creator has already
+seen goes to step 7.
 
-Pick the chain from [references/routes.md](references/routes.md): talking-head edit, narrated explainer, music-led
-reel, footage reel from a big folder, captions only, or a pure HyperFrames workflow (hand off to `/hyperframes` when
-the request is exactly one of its routes and editbay adds nothing). Plan the machines: downloads, ASR, and the cloned
-voice on the GPU host; renders, encodes and tools locally (measured in docs/PROVIDERS.md, "Which machine does
-what").
+**Done when:** the newest copy is in use, and on a resume you have said in one line where the last round ended.
 
-**Done when:** the chain of skills and the machine for each step are written into `EDIT.md`.
+## 2. Write the brief
 
-## 3. Set the goal condition
+Save the creator's messages word for word in `request.md`, then:
 
-For long unattended runs, set a goal whose evaluator can check it from the transcript alone: it names the evidence
-lines the run must print (the QA report verdict, the loudness lines, the delivery path) and a turn cap.
+```bash
+uv run $EB/tools/edit_brief.py start EDIT.md --title "..." --watched-on phone --first-draft +60 --deliver-by 21:00
+```
+
+It writes one row per sentence. Fill each row with the file (or file and shot) that delivers it and its place in the
+build. The first deliverable the creator names is built first. Methods, assets and tracks they name are rows too: the
+file in that row is made with the thing they named. Then fill the piece, three hooks, and why it matters to the
+viewer ([references/edit-brief.md](references/edit-brief.md)). Where the video is watched sets the aspect. Length is
+natural, under a ceiling. When a new message arrives, add it to `request.md` and run `start` again.
+
+**Done when:** `edit_brief.py check EDIT.md` prints PASS.
+
+## 3. Gather the inputs
+
+Read the whole plan and list everything it needs from the creator under `## Needs from the creator`, once: final
+logo, footage, a track, a voice recording and permission to use the voice, an account, a budget for a paid
+generation. Make a working stand-in for each (a free or local version, a stock voice, a capture you can take now) and
+build with it. Send the list in one message. Swap each real input in when it lands.
+
+**Done when:** every row has a stand-in in the build, and the creator has the list.
+
+## 4. Route
+
+Pick the chain from [references/routes.md](references/routes.md) and write it into `EDIT.md` with the machine for each
+step (docs/PROVIDERS.md, "Which machine does what"). Work handed to another agent or machine goes with
+[references/delegated-runs.md](references/delegated-runs.md). A long unattended run gets a goal condition:
 [references/goal-conditions.md](references/goal-conditions.md).
 
-Write the bounds into `EDIT.md` beside the goal, before any render:
+**Done when:** the chain, the machines and the finish line are in `EDIT.md`.
 
-- **Stop time.** The creator's time budget as a clock time. At that time, deliver what is kept and list what is
-  open. More work needs the creator's say.
-- **Render budget.** How many full renders the run may make. Default 3: a draft and two repairs.
-- **Review rounds.** At most three critic or review rounds (film-critic enforces them with `critic_gate.py`). Only a
-  reproduced defect (broken, false, unreadable, failing a measured gate) sends the work back. Taste notes go to `HUMAN_QUEUE.md`.
-- **Order.** Deliver first. Once a master is handed to delivery-pack, or anything is being built from it, it is
-  frozen until every output from it is finished.
+## 5. First draft
 
-**Done when:** the condition is written in `EDIT.md`, every item in it is something a tool prints, and the stop
-time, render budget and round cap are written beside it.
+Get a complete, watchable version to the creator by the first-draft time: every section in place, real sound, stand-ins
+where needed, a fast render. Send it before any polish, critic round or master render. Then build the graphics
+on a settled cut: when the piece has footage or narration, lock it with `cut_plan.py --lock` once the words and their
+order are right, so beats, captions and graphics are all built on the same cut.
 
-## 4. Run the chain
+**Done when:** the draft was sent before its clock time, and `cut/LOCK.json` exists for a piece with a cut.
 
-Execute the chain, one skill at a time, each to its **Done when**. In collaborative mode pause at the plan (BEATS.md)
-and the final look; in autonomous mode post the same summaries and keep one question before publishing. Fire slow
-jobs (TTS, ASR, renders, generation) in the background and overlap them with planning. Read sheets at phase
-boundaries, in batches.
+## 6. Build and check
 
-The chain runs once. `render-verify` is the only step that repeats, and only inside its own limit. When the stop
-time, the render budget or the round cap is reached, go to delivery with the kept render and the open list. Do
-not start another pass.
+Run the chain, one skill at a time, each to its **Done when**. At every **Done when**, and before any step longer than
+ten minutes, post one line: what is finished (with its path or link), what is running, and the clock time it
+should finish. For a batch, give done + running + queued + needs a fix, adding up to the total.
 
-**Done when:** render-verify passes and delivery-pack has written `deliver/DELIVERY.md`.
+Run slow jobs (narration, transcription, renders) in the background while the next step is planned. In collaborative
+mode show the outline or `BEATS.md`, the locked cut, and the draft as they are ready, and carry on building the parts
+the answer won't change.
 
-## 5. Close
+- **Renders.** Three full renders is the plan: draft, repaired, final. Check single moments with excerpts, which are
+  quick and don't count.
+- **Critic.** `film-critic` runs up to three rounds after render-verify passes. A reproduced defect is fixed; a matter
+  of taste becomes a ready-made choice.
+- **Choices.** `HUMAN_QUEUE.md` is a short list of choices prepared to the last step: the two openings are both
+  rendered, the post is drafted and loaded, the paid clip has its price beside the free one already in the cut. One
+  answer finishes each. Your recommended option is in the build meanwhile.
 
-Hand over the delivery folder with a short summary of what was checked and what was not, then run skill-retro.
+**Done when:** render-verify passes on the file that will be delivered.
 
-**Done when:** the creator has the folder and the summary, and `RETRO.md` exists with owners for every lesson.
+## 7. Revision round
+
+Notes on a version the creator has watched follow [references/revision-round.md](references/revision-round.md): list
+what stays, find every instance of each fault they name, send short excerpts of the changed moments, then one full
+render, compared with the last one by `render_diff.py`. End the round with its entry under `## Rounds`.
+
+**Done when:** every note is closed with its evidence, and everything outside the changed moments matches the
+version the creator approved.
+
+## 8. Deliver and close
+
+At the delivery time the creator gets the best complete version. Freeze the master while delivery-pack makes
+its outputs. Then `edit_brief.py check EDIT.md --finished`, and build whatever row it names. Send the folder with one
+line per sentence of the request: the file, and the moment that answers it. Then run skill-retro.
+
+**Done when:** `check --finished` prints PASS, the creator has the files, and `retro_scan.py` exits 0 for this
+project.
 
 ## Checklist
 
-- [ ] Brief complete; consent and spend in HUMAN_QUEUE.md
-- [ ] Route and machines chosen
-- [ ] Goal condition checkable from printed evidence; stop time, render budget and round cap written
-- [ ] Each step done to its criterion; checkpoints kept
-- [ ] Delivered with an honest summary; retro written
+- [ ] Newest editbay in use; last round read on a resume
+- [ ] Every sentence of the request has a file and a build order; the first deliverable named is built first
+- [ ] Frame from the viewing device; three hooks; why it matters
+- [ ] Every input the creator owes has a stand-in in the build
+- [ ] Watchable draft sent by its clock time; cut locked before graphics
+- [ ] A post at every Done when
+- [ ] `edit_brief.py check EDIT.md --finished` prints PASS

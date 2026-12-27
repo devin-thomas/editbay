@@ -1,70 +1,116 @@
 ---
 name: delivery-pack
-description: Package a verified edit for delivery. Renders the variants the delivery profile asks for (4K master from the 1080p composition, the review copy, a re-laid-out vertical cut), measures each delivered file, and assembles captions, chapters that meet YouTube's rules, thumbnail candidates, a description draft with disclosures and credits, and a manifest with hashes and loudness. Use when a video is ready to hand off, upload, publish, archive, or cut down for Shorts or Reels; after render-verify passes. Uploading is a human step.
+description: Package a verified edit for delivery and get it in front of the creator. Renders the variants the delivery profile asks for, measures, corrects and verifies each delivered file, and assembles captions, chapters, thumbnail options, per-platform copy and disclosures, and a manifest of how every file was made. Then builds a phone review page and sends size-capped copies where the config says. Use when a video is ready to hand off, review, upload, archive, or cut down for Shorts or Reels, and before any file goes out, including one the creator supplies ("ship this"). Publishing stays the creator's call.
 ---
 
 # Delivery pack
 
-The last step is where small lies creep in: a master nobody measured, captions from a raw transcript, a missing
-disclosure. Deliver only files that were measured as delivered, with a manifest that proves which is which.
+Deliver files that were measured as delivered, tell the creator which one to watch and where it is, and put it on
+their phone.
 
-Paths: `$EB` is the editbay root, the folder holding `skills/` and `tools/` (`../..` from this skill's folder). Tools run as `uv run $EB/tools/<tool>.py`.
-Delivery profiles come from `~/.config/editbay/config.json` (`delivery_profiles`).
+Paths: `$EB` is the editbay root, the folder holding `skills/` and `tools/` (`../..` from this skill's folder). Tools run
+as `uv run $EB/tools/<tool>.py`. Delivery profiles, platforms and destinations come from `editbay.json` in the project
+or `~/.config/editbay/config.json` (`$EB/config/config.example.json` shows the shape).
 
-## 1. Render the variants
+## 1. Check a file that is about to go out
 
-- **Master above 1080p:** render the same composition at a higher device scale; the layout does not change:
-  `uv run $EB/tools/hf.py render --fps 60 --quality delivery --resolution landscape-4k -o renders/master-4k.mp4`.
-- **Vertical (9:16):** re-lay out, never crop a designed piece. Scaffold a second project from the same resolved beat
-  sheet: `hf_scaffold.py ... --out hf-vertical --size 1080x1920 --remap left=upper,right=lower` plus a vertical CSS
-  override (rails wrap, cards widen), then `hyperframes check` and render. Footage-led pieces can reframe on the face
-  instead (`faces.py` gives a 9:16 crop path).
+For any file, including one editbay did not make:
+
+```bash
+uv run $EB/tools/deliver.py --preflight FILE [--profile shorts] [--words words.json]
+```
+
+It prints one line with length, size, frame rate, loudness, music bed, silence at each end and captions, and writes
+`<name>.corrected.<ext>` beside the original when loudness, peak, frame rate, frame size or file size are off. Before a
+post, a send or anything else that cannot be undone, give the creator that line.
+
+**Done when:** the creator has seen the line, and the file going out is the original with nothing unusual or the
+corrected copy.
+
+## 2. Render the variants
+
+- **Master above 1080p:** the same composition at a higher device scale:
+  `uv run $EB/tools/hf.py render hf/ --fps 60 --quality delivery --resolution landscape-4k -o renders/master-4k.mp4`.
+- **Vertical from a composition:** re-lay it out. Scaffold a second project from the same resolved beat sheet, then
+  check and render it:
+
+  ```bash
+  uv run $EB/tools/hf_scaffold.py --beats beats/beats.resolved.json --brand BRAND.json --out hf-vertical/ \
+    --audio sound/mix.wav --size 1080x1920 --remap left=upper,right=lower
+  ```
+
+- **Vertical from a finished master:** same cuts and audio, each shot framed on its subject:
+  `faces.py MASTER --json faces.json`, then
+  `reframe.py MASTER --size 1080x1920 --faces faces.json -o renders/vertical.mp4`. A shot it names gets an override in
+  `shots.json`. Move title blocks as a group by whole bars so each title word lands on its sung or spoken word.
 - **Alpha overlays** for another editor: `--format mov` (ProRes 4444).
 
-**Done when:** every variant the profile names exists and `hyperframes check` passed on each composition.
+`renders/` holds exports someone can watch; intermediates go in `work/`.
 
-## 2. Measure what ships
-
-For each file: `av_qa.py FILE --expect-size WxH --expect-fps F --expect-duration D` and
-`loudness.py FILE --target T --tp -1.0` on the encoded file. A variant that differs from the review render in
-anything but size gets its own look (a sheet at the hero moments).
-
-**Done when:** every delivered file passes both, at the profile's size, rate, and loudness.
+**Done when:** every variant the profile names exists and `hf.py check` passed on each composition.
 
 ## 3. Package
 
 ```bash
-uv run $EB/tools/deliver.py --out deliver/ --slug SLUG --file master-4k=... --file review-1080p=... --file vertical=... \
-  --words FINAL_WORDS.json --beats beats/beats.resolved.json --thumb-from renders/review.mp4 --thumb-at T1,T2,T3 \
-  --asset designed-thumb=thumb.jpg --asset cover=cover.jpg \
-  --title "..." --summary "..." --disclosure "..." --credit "Music: ..."
+uv run $EB/tools/deliver.py --out deliver/ --slug SLUG --file master=renders/master-4k.mp4 \
+  --file review=renders/review.mp4 --file vertical=renders/vertical.mp4 \
+  --words narration/words.words.json --beats beats/beats.resolved.json [--input master=renders/premaster.mp4] \
+  --title "..." --summary "..." --credit "Music: ..." --platform youtube --platform tiktok [--disclosure "..."]
 ```
 
-Captions come from the verified word timings (never a raw pass). Chapters are written only when they meet YouTube's
-rules (first at 0:00, at least three, each at least 10 s); otherwise the tool says why. Thumbnails are three frame
-candidates, A/B/C, with no pick: the creator picks, or a designed thumbnail replaces them. The description draft
-carries the voice disclosure when a cloned voice narrates, and credits for music and generated media. Use repeatable
-`--asset VARIANT=PATH` for designed thumbs, covers, and other first-class image deliverables; the tool records their
-hashes and pixel dimensions. Use `--asset-name VARIANT=FILENAME` when the public basename is part of the brief; this
-avoids staging a source file solely to control its name. After any wrap-only or hyphen-join correction, inspect the
-emitted SRT and VTT, enforce the 42-character line limit, and refresh manifest hashes. The ledger and delivery helpers
-live under `$EB/tools`; EditorialPipeline stock and platform helpers live under `$CB/tools` and `$CB/publish`.
-Platform details: [references/platform-specs.md](references/platform-specs.md).
+It corrects what it can, runs `verify_report.py` on every file no report names by sha256, and stops on a failed gate
+with the fix. Captions come from the verified words (`cut/words.cut.json` for footage), from `--captions captions.txt`
+(one line per caption) or from the review page's saved on-screen text, in rows of 42 characters. The `fixes`, `keep`
+phrases and `numbers` of the burned captions, `beats/captions.json`, apply to these files too. A cloned voice brings its own
+disclosure: `narration/narration.json` holds the text and place for each platform, and delivery puts it in the copy
+where the place is the description. `--disclosure "..."` is the line for generated media, and goes to the platforms
+whose `disclosure` in the config is `"caption"`. `--input` and `--step` record the premaster, overlays and later
+commands, so a text change is a re-render. Platform details:
+[references/platform-specs.md](references/platform-specs.md).
 
-**Done when:** `deliver/DELIVERY.md` lists every file with its spec and measured loudness, and `manifest.json` has a
-SHA-256 for each.
+Offer designed thumbnails with titles through the `thumbnail` skill; `--asset thumb-a=thumbs/out/a.jpg` adds the chosen
+ones. `--thumb-at` writes plain frame grabs when a frame is all that is wanted.
 
-## 4. Hand off
+**Done when:** `deliver/DELIVERY.md` opens with "Watch this:" and the absolute path, and lists every file.
 
-Point the brief at `deliver/`. Publishing, uploading, or scheduling is the creator's call: say what is ready and
-stop. Media stays out of git; the records (`DELIVERY.md`, `manifest.json`, captions) can go in.
+## 4. Put it on the creator's phone
 
-**Done when:** the creator has the folder path and a one-paragraph summary of what is in it and what was checked.
+```bash
+uv run $EB/tools/review_page.py build deliver/ --title "..."
+uv run $EB/tools/review_page.py serve review/ --port 8765 --allow-host HOSTNAME
+uv run $EB/tools/share.py --manifest deliver/manifest.json
+```
+
+The page is built and served by `@uppercut-labs/review-page` (Node and `npx`). Each deliverable plays inline, seeks,
+goes full screen and takes comments on a moment or a spot in the picture, with drawings. It asks about captions and
+removed cuts, with nothing filled in. A running job can show itself with `build ... --now "..." --progress 0.4`.
+Put the private network's HTTPS proxy in front of the port and send that link. Each Send lands in `review/notes.json`
+(comment id, time, frame, words spoken, still) while `serve` runs (`review_page.py notes review/` otherwise). Look at
+each still: it shows what the creator drew.
+While npm has no review-page 1.5.0 the page is built with 1.3.0: a note box per file, where a leading `0:12` is the
+time, and the earlier cut as its own item.
+
+For the next round, set each handled note to `"state": "done"` with its `evidence`, or give it a `"question"`, render,
+package and `build` again: the new cut appears beside the old one as the next version, with those replies. `share.py`
+sends copies that fit each destination, smallest first, and prints one line per arrival; a FAIL line comes with its
+command, so fix the destination and run that. Posting to a platform waits for the creator's words naming the file and
+the channel.
+
+**Done when:** `review_page.py check review/` passes, the link opens, and every destination line says it arrived.
+
+## 5. Hand off and close
+
+Reply with the path to watch, its open command, the review link and what arrived where. Call a smaller copy a preview.
+Then run `skill-retro`: `uv run $EB/tools/retro_scan.py .` lists the scripts and lessons this project still holds.
+Read `review/notes.json` before the next round; each note closes with the evidence that answers it or a question back.
+
+**Done when:** the creator has one file to watch, the link, and the summary; every note is closed and `retro_scan.py .`
+exits 0.
 
 ## Checklist
 
-- [ ] Variants rendered as the profile asks; vertical re-laid out, not cropped
-- [ ] Every delivered file measured (spec and loudness) as delivered
-- [ ] Captions from verified words; chapters valid or explained; disclosure and credits in the description
-- [ ] Caption lines are checked after assembly; hyphenated compounds remain joined
-- [ ] Designed image assets are copied, dimensioned, and hashed in the manifest; publishing left to the creator
+- [ ] Every file about to go out has had its preflight line
+- [ ] Variants rendered; vertical re-laid out or reframed per shot
+- [ ] `deliver.py` passed: corrected, verified, captions and copy checked
+- [ ] Review page checked and its link sent; copies arrived
+- [ ] Master path and open command given; retro run

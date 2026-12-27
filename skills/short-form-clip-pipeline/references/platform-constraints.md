@@ -12,7 +12,7 @@ Source: https://support.rockstargames.com/articles/7bNaeoMFTV0iUDGhStTXvz/policy
 - Takedown examples: leaked pre-release footage, endings or isolated cutscenes, in-game TV shown alone, cheating, unauthorized mods.
 - "this policy is intended to address occasional, non-commercial in-game content use by individual members of the Rockstar fan community."
 
-What it does and does not say: it never mentions YouTube, the Partner Program, Twitch, TikTok or ad revenue. By its own definition, earning from the footage is outside what it promises not to object to. It is also not a ban: monetized gameplay is not among its listed takedown examples. In practice monetized GTA content is everywhere this week, and Rockstar partnered with YouTube for the launch (below). Treat monetized GTA footage as **tolerated, not licensed**: the skill records it as `tolerated-not-licensed` and the owner accepts the risk once. Licensing requests go to copyright@take2games.com (the page says case by case).
+What it does and does not say: it never mentions YouTube, the Partner Program, Twitch, TikTok or ad revenue. By its own definition, earning from the footage is outside what it promises not to object to. It is also not a ban: monetized gameplay is not among its listed takedown examples. In practice monetized GTA content is everywhere this week, and Rockstar partnered with YouTube for the launch (below). Treat monetized GTA footage as **tolerated, not licensed**: the skill records it as `tolerated-not-licensed` and the owner accepts the risk once. Licensing requests go to the copyright address on that page, which answers case by case.
 
 ## What happened with GTA VI this week
 

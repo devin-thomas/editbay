@@ -35,7 +35,7 @@ Exit 1 (nothing written) when fewer than two `--on` are given, sizes differ, two
 --min-bg-diff ("backgrounds must differ": the same render twice cannot separate art from background), the
 difference-mode recomposite p99 of any channel exceeds --max-p99, or the alpha comes out empty.
 
-Measured on the Demo Artist avatar (demo-artist-{aqua,white,lavender}.webp, 2000 px lossy WebP, 2026-09-29):
+Measured on an artist avatar (avatar-{aqua,white,lavender}.webp, 2000 px lossy WebP, 2026-09-29):
 - Difference, three backgrounds: recomposite mean 0.07-0.08/255 per channel, p99 2.0/255 (the prototype's
   max-over-channels figure: mean 0.11, p99 ~3). Each pair alone: mean <= 0.09, p99 <= 2.0; alpha is identical
   to the prototype's. One render shifted 3 px gives p99 27, so --max-p99 12 fails misalignment and passes lossy art.
@@ -49,6 +49,8 @@ import argparse, json, sys
 
 import numpy as np
 from PIL import Image
+
+from output_path import output_path
 
 HUE_MIN = 0.04  # key chroma |K - mean(K)| below this (about 10/255) has no usable hue: use distance
 
@@ -137,7 +139,7 @@ def main():
     ap.add_argument("--snap", type=float, default=0.02, help="alpha below snap -> 0, above 1-snap -> 1")
     ap.add_argument("--min-bg-diff", type=float, default=8.0, help="smallest background difference, 0-255")
     ap.add_argument("--max-p99", type=float, default=12.0, help="difference mode: fail above this p99, 0-255")
-    ap.add_argument("--json", help="write the measurements here")
+    ap.add_argument("--json", type=output_path, help="write the measurements here")
     a = ap.parse_args()
 
     if a.key and a.on:
@@ -192,7 +194,7 @@ def main():
           f"  (>50%: {cover['over_half']:.1%})")
     worst = max(max(r["p99"]) for r in rows)
     if a.json:
-        with open(a.json, "w") as fh:
+        with open(a.json, "w", encoding="utf-8") as fh:
             json.dump({"mode": mode, "alpha": method, "inputs": srcs, "recomposite": rows, "coverage": cover,
                        "worst_p99": worst, "out": a.out}, fh, indent=1)
     if mode == "difference" and worst > a.max_p99:

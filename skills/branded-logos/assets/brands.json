@@ -1,0 +1,2692 @@
+{
+ "about": "Brand registry for tools/brand_logos.py. aliases are spoken forms as transcribed; the longest alias wins. logo is a file name looked up in the logo folders (--library, EDITBAY_LOGO_DIRS, logo_dirs in ~/.config/editbay/config.json). editbay ships no logo files: see references/logo-sources.md for where each mark comes from.",
+ "brands": [
+  {
+   "id": "claude-code",
+   "name": "Claude Code",
+   "aliases": [
+    "claude code",
+    "cloud code",
+    "claudecode",
+    "clod code",
+    "clawed code"
+   ],
+   "logo": "claude-code-original.svg"
+  },
+  {
+   "id": "claude",
+   "name": "Claude",
+   "aliases": [
+    "claude",
+    "clod",
+    "claude ai"
+   ],
+   "logo": "claude-original.svg"
+  },
+  {
+   "id": "anthropic",
+   "name": "Anthropic",
+   "aliases": [
+    "anthropic",
+    "anthropic ai",
+    "anthropic pbc"
+   ],
+   "logo": "anthropic.svg"
+  },
+  {
+   "id": "chatgpt",
+   "name": "ChatGPT",
+   "aliases": [
+    "chatgpt",
+    "chat gpt",
+    "chat g p t",
+    "chatgbt",
+    "chat gbt"
+   ],
+   "logo": "chatgpt-original.svg"
+  },
+  {
+   "id": "codex",
+   "name": "Codex",
+   "aliases": [
+    "codex",
+    "openai codex",
+    "codecs",
+    "codex cli"
+   ],
+   "logo": "codex-original.svg"
+  },
+  {
+   "id": "openai",
+   "name": "OpenAI",
+   "aliases": [
+    "openai",
+    "open ai",
+    "open a i"
+   ],
+   "logo": "openai.svg"
+  },
+  {
+   "id": "gemini",
+   "name": "Gemini",
+   "aliases": [
+    "gemini",
+    "google gemini",
+    "gemini ai"
+   ],
+   "logo": "gemini-original.svg"
+  },
+  {
+   "id": "antigravity",
+   "name": "Antigravity",
+   "aliases": [
+    "antigravity",
+    "anti gravity",
+    "google antigravity"
+   ],
+   "logo": "antigravity-original.svg"
+  },
+  {
+   "id": "google-ai-studio",
+   "name": "Google AI Studio",
+   "aliases": [
+    "google ai studio",
+    "ai studio",
+    "aistudio"
+   ],
+   "logo": "google-ai-studio.svg"
+  },
+  {
+   "id": "google",
+   "name": "Google",
+   "aliases": [
+    "google"
+   ],
+   "logo": "google-color.svg"
+  },
+  {
+   "id": "cursor",
+   "name": "Cursor",
+   "aliases": [
+    "cursor",
+    "cursor ai",
+    "cursor ide"
+   ],
+   "logo": "cursor-original.svg",
+   "common_word": true
+  },
+  {
+   "id": "grok-build",
+   "name": "Grok Build",
+   "aliases": [
+    "grok build",
+    "grock build",
+    "grok build cli"
+   ],
+   "logo": "cursor-original.svg"
+  },
+  {
+   "id": "grok",
+   "name": "Grok",
+   "aliases": [
+    "grok",
+    "grock",
+    "grok ai"
+   ],
+   "logo": "grok-original.svg"
+  },
+  {
+   "id": "cloudflare",
+   "name": "Cloudflare",
+   "aliases": [
+    "cloudflare",
+    "cloud flare",
+    "cloudflare dash"
+   ],
+   "logo": "cloudflare.svg"
+  },
+  {
+   "id": "github",
+   "name": "GitHub",
+   "aliases": [
+    "github",
+    "git hub",
+    "gethub",
+    "github dot com"
+   ],
+   "logo": "github.svg"
+  },
+  {
+   "id": "vercel",
+   "name": "Vercel",
+   "aliases": [
+    "vercel",
+    "versel",
+    "vercell",
+    "vercel ai"
+   ],
+   "logo": "vercel.svg"
+  },
+  {
+   "id": "neon",
+   "name": "Neon",
+   "aliases": [
+    "neon",
+    "neon db",
+    "neon database"
+   ],
+   "logo": "neon.svg",
+   "common_word": true
+  },
+  {
+   "id": "tailscale",
+   "name": "Tailscale",
+   "aliases": [
+    "tailscale",
+    "tail scale",
+    "tailnet",
+    "tail scales"
+   ],
+   "logo": "tailscale.svg"
+  },
+  {
+   "id": "replit",
+   "name": "Replit",
+   "aliases": [
+    "replit",
+    "repl it",
+    "replet",
+    "replit agent"
+   ],
+   "logo": "replit.svg"
+  },
+  {
+   "id": "lovable",
+   "name": "Lovable",
+   "aliases": [
+    "lovable",
+    "lovable dev",
+    "lovable ai"
+   ],
+   "logo": "lovable.svg",
+   "common_word": true
+  },
+  {
+   "id": "resend",
+   "name": "Resend",
+   "aliases": [
+    "resend",
+    "re send",
+    "resend email",
+    "resend dot com"
+   ],
+   "logo": "resend.svg",
+   "common_word": true
+  },
+  {
+   "id": "cloudflare-workers",
+   "name": "Cloudflare Workers",
+   "aliases": [
+    "cloudflare workers",
+    "cloudflare worker",
+    "workers dev",
+    "cloudflare worker dev"
+   ],
+   "logo": "cloudflare-workers.svg"
+  },
+  {
+   "id": "workers",
+   "name": "Cloudflare Workers",
+   "aliases": [
+    "workers",
+    "worker"
+   ],
+   "logo": "cloudflare-workers.svg",
+   "common_word": true
+  },
+  {
+   "id": "cloudflare-pages",
+   "name": "Cloudflare Pages",
+   "aliases": [
+    "cloudflare pages",
+    "cloudflare page",
+    "pages dev"
+   ],
+   "logo": "cloudflare-pages.svg"
+  },
+  {
+   "id": "pages",
+   "name": "Cloudflare Pages",
+   "aliases": [
+    "pages"
+   ],
+   "logo": "cloudflare-pages.svg",
+   "common_word": true
+  },
+  {
+   "id": "cloudflare-r2",
+   "name": "Cloudflare R2",
+   "aliases": [
+    "cloudflare r2",
+    "r2"
+   ],
+   "logo": "cloudflare.svg"
+  },
+  {
+   "id": "cloudflare-d1",
+   "name": "Cloudflare D1",
+   "aliases": [
+    "cloudflare d1",
+    "d1"
+   ],
+   "logo": "cloudflare.svg"
+  },
+  {
+   "id": "youtube",
+   "name": "YouTube",
+   "aliases": [
+    "youtube",
+    "you tube",
+    "yt",
+    "u tube"
+   ],
+   "logo": "youtube.svg"
+  },
+  {
+   "id": "twitter",
+   "name": "Twitter",
+   "aliases": [
+    "twitter",
+    "twitter x",
+    "x twitter",
+    "x dot com"
+   ],
+   "logo": "twitter-x.svg"
+  },
+  {
+   "id": "x",
+   "name": "Twitter",
+   "aliases": [
+    "x"
+   ],
+   "logo": "twitter-x.svg",
+   "common_word": true
+  },
+  {
+   "id": "apple",
+   "name": "Apple",
+   "aliases": [
+    "apple"
+   ],
+   "logo": "apple.svg",
+   "common_word": true
+  },
+  {
+   "id": "safari",
+   "name": "Safari",
+   "aliases": [
+    "safari",
+    "safari browser"
+   ],
+   "logo": "safari.svg"
+  },
+  {
+   "id": "mac",
+   "name": "Mac",
+   "aliases": [
+    "mac",
+    "macos",
+    "mac os",
+    "macbook",
+    "mac mini",
+    "mac studio",
+    "mac os x",
+    "macintosh"
+   ],
+   "logo": "macos.svg"
+  },
+  {
+   "id": "wispr-flow",
+   "name": "Wispr Flow",
+   "aliases": [
+    "wispr flow",
+    "whisper flow",
+    "whisperflow",
+    "wisperflow",
+    "wispr"
+   ],
+   "logo": "wispr-flow.svg"
+  },
+  {
+   "id": "claude-haiku",
+   "name": "Claude Haiku",
+   "aliases": [
+    "haiku"
+   ],
+   "logo": "claude-original.svg",
+   "common_word": true
+  },
+  {
+   "id": "claude-sonnet",
+   "name": "Claude Sonnet",
+   "aliases": [
+    "sonnet"
+   ],
+   "logo": "claude-original.svg",
+   "common_word": true
+  },
+  {
+   "id": "claude-opus",
+   "name": "Claude Opus",
+   "aliases": [
+    "opus"
+   ],
+   "logo": "claude-original.svg",
+   "common_word": true
+  },
+  {
+   "id": "claude-fable",
+   "name": "Claude Fable",
+   "aliases": [
+    "fable"
+   ],
+   "logo": "claude-original.svg",
+   "common_word": true
+  },
+  {
+   "id": "openai-astra",
+   "name": "OpenAI Astra",
+   "aliases": [
+    "astra"
+   ],
+   "logo": "openai.svg"
+  },
+  {
+   "id": "uppercut-labs",
+   "name": "Uppercut Labs",
+   "aliases": [
+    "uppercut labs",
+    "uppercut lab"
+   ],
+   "logo": "uppercut-labs-color.png"
+  },
+  {
+   "id": "starter-pack",
+   "name": "Starter Pack",
+   "aliases": [
+    "starter pack"
+   ],
+   "logo": "starter-pack-color.png"
+  },
+  {
+   "id": "sora",
+   "name": "Sora",
+   "aliases": [
+    "sora",
+    "openai sora"
+   ],
+   "logo": "sora.svg"
+  },
+  {
+   "id": "google-deepmind",
+   "name": "Google DeepMind",
+   "aliases": [
+    "deepmind",
+    "google deepmind",
+    "deep mind",
+    "google deep mind"
+   ],
+   "logo": "google-deepmind.svg"
+  },
+  {
+   "id": "notebooklm",
+   "name": "NotebookLM",
+   "aliases": [
+    "notebooklm",
+    "notebook lm",
+    "notebook l m",
+    "google notebooklm"
+   ],
+   "logo": "notebooklm.svg"
+  },
+  {
+   "id": "meta-ai",
+   "name": "Meta AI",
+   "aliases": [
+    "meta ai",
+    "metaai",
+    "llama",
+    "meta llama"
+   ],
+   "logo": "meta-ai.svg"
+  },
+  {
+   "id": "mistral",
+   "name": "Mistral",
+   "aliases": [
+    "mistral",
+    "mistral ai",
+    "mistrall"
+   ],
+   "logo": "mistral.svg"
+  },
+  {
+   "id": "xai",
+   "name": "xAI",
+   "aliases": [
+    "xai",
+    "x ai",
+    "x.ai",
+    "ex a i"
+   ],
+   "logo": "xai.svg"
+  },
+  {
+   "id": "deepseek",
+   "name": "DeepSeek",
+   "aliases": [
+    "deepseek",
+    "deep seek",
+    "deepseak"
+   ],
+   "logo": "deepseek.svg"
+  },
+  {
+   "id": "qwen",
+   "name": "Qwen",
+   "aliases": [
+    "qwen",
+    "quen"
+   ],
+   "logo": "qwen.svg"
+  },
+  {
+   "id": "kimi",
+   "name": "Kimi",
+   "aliases": [
+    "kimi",
+    "moonshot",
+    "moonshot ai"
+   ],
+   "logo": "kimi.svg",
+   "common_aliases": [
+    "moonshot"
+   ]
+  },
+  {
+   "id": "perplexity",
+   "name": "Perplexity",
+   "aliases": [
+    "perplexity",
+    "perplexity ai",
+    "perplexity comet"
+   ],
+   "logo": "perplexity.svg",
+   "common_aliases": [
+    "perplexity"
+   ]
+  },
+  {
+   "id": "hugging-face",
+   "name": "Hugging Face",
+   "aliases": [
+    "hugging face",
+    "huggingface",
+    "hugging face hub"
+   ],
+   "logo": "hugging-face.svg"
+  },
+  {
+   "id": "ollama",
+   "name": "Ollama",
+   "aliases": [
+    "ollama",
+    "o llama",
+    "olama",
+    "ollama cli"
+   ],
+   "logo": "ollama.svg"
+  },
+  {
+   "id": "lm-studio",
+   "name": "LM Studio",
+   "aliases": [
+    "lm studio",
+    "lmstudio",
+    "l m studio",
+    "elm studio"
+   ],
+   "logo": "lm-studio.svg"
+  },
+  {
+   "id": "elevenlabs",
+   "name": "ElevenLabs",
+   "aliases": [
+    "elevenlabs",
+    "eleven labs",
+    "11 labs",
+    "eleven lab"
+   ],
+   "logo": "elevenlabs.svg"
+  },
+  {
+   "id": "midjourney",
+   "name": "Midjourney",
+   "aliases": [
+    "midjourney",
+    "mid journey",
+    "midjourney ai"
+   ],
+   "logo": "midjourney.svg"
+  },
+  {
+   "id": "runway",
+   "name": "Runway",
+   "aliases": [
+    "runway",
+    "runway ml",
+    "runwayml"
+   ],
+   "logo": "runway.svg",
+   "common_aliases": [
+    "runway"
+   ]
+  },
+  {
+   "id": "suno",
+   "name": "Suno",
+   "aliases": [
+    "suno",
+    "suno ai",
+    "sunno"
+   ],
+   "logo": "suno.svg"
+  },
+  {
+   "id": "stability-ai",
+   "name": "Stability AI",
+   "aliases": [
+    "stability ai",
+    "stability",
+    "stability a i"
+   ],
+   "logo": "stability-ai.svg"
+  },
+  {
+   "id": "microsoft-copilot",
+   "name": "Microsoft Copilot",
+   "aliases": [
+    "microsoft copilot",
+    "copilot",
+    "co pilot",
+    "bing copilot"
+   ],
+   "logo": "microsoft-copilot.svg",
+   "common_aliases": [
+    "copilot",
+    "co pilot"
+   ]
+  },
+  {
+   "id": "github-copilot",
+   "name": "GitHub Copilot",
+   "aliases": [
+    "github copilot",
+    "git hub copilot",
+    "copilot chat",
+    "gh copilot"
+   ],
+   "logo": "github-copilot.svg"
+  },
+  {
+   "id": "cohere",
+   "name": "Cohere",
+   "aliases": [
+    "cohere",
+    "coher"
+   ],
+   "logo": "cohere.svg"
+  },
+  {
+   "id": "groq",
+   "name": "Groq",
+   "aliases": [
+    "groq",
+    "groq cloud",
+    "groqcloud"
+   ],
+   "logo": "groq.svg"
+  },
+  {
+   "id": "cerebras",
+   "name": "Cerebras",
+   "aliases": [
+    "cerebras",
+    "cerebris",
+    "cerebras inference"
+   ],
+   "logo": "cerebras.svg"
+  },
+  {
+   "id": "openrouter",
+   "name": "OpenRouter",
+   "aliases": [
+    "openrouter",
+    "open router"
+   ],
+   "logo": "openrouter.svg"
+  },
+  {
+   "id": "fireworks-ai",
+   "name": "Fireworks AI",
+   "aliases": [
+    "fireworks ai",
+    "fireworks",
+    "fireworks a i"
+   ],
+   "logo": "fireworks-ai.svg",
+   "common_aliases": [
+    "fireworks"
+   ]
+  },
+  {
+   "id": "together-ai",
+   "name": "Together AI",
+   "aliases": [
+    "together ai",
+    "together a i",
+    "together.ai"
+   ],
+   "logo": "together-ai.svg"
+  },
+  {
+   "id": "mcp",
+   "name": "Model Context Protocol",
+   "aliases": [
+    "mcp",
+    "model context protocol",
+    "m c p",
+    "mcp server",
+    "mcp servers"
+   ],
+   "logo": "mcp.svg"
+  },
+  {
+   "id": "windsurf",
+   "name": "Windsurf",
+   "aliases": [
+    "windsurf",
+    "wind surf",
+    "windsurf ide"
+   ],
+   "logo": "windsurf.svg"
+  },
+  {
+   "id": "cline",
+   "name": "Cline",
+   "aliases": [
+    "cline",
+    "cline ai"
+   ],
+   "logo": "cline.svg"
+  },
+  {
+   "id": "kiro",
+   "name": "Kiro",
+   "aliases": [
+    "kiro",
+    "keero",
+    "kiro ide",
+    "kero"
+   ],
+   "logo": "kiro.svg"
+  },
+  {
+   "id": "v0",
+   "name": "v0",
+   "aliases": [
+    "v0",
+    "v zero",
+    "vzero",
+    "v 0",
+    "v0 dev"
+   ],
+   "logo": "v0.svg"
+  },
+  {
+   "id": "devin",
+   "name": "Devin",
+   "aliases": [
+    "devin",
+    "devin ai",
+    "cognition devin"
+   ],
+   "logo": "devin.svg",
+   "common_aliases": [
+    "devin"
+   ]
+  },
+  {
+   "id": "opencode",
+   "name": "OpenCode",
+   "aliases": [
+    "opencode",
+    "open code",
+    "open-code"
+   ],
+   "logo": "opencode.svg"
+  },
+  {
+   "id": "amp",
+   "name": "Amp",
+   "aliases": [
+    "amp",
+    "amp code",
+    "sourcegraph amp",
+    "ampcode"
+   ],
+   "logo": "amp.svg",
+   "common_aliases": [
+    "amp"
+   ]
+  },
+  {
+   "id": "warp",
+   "name": "Warp",
+   "aliases": [
+    "warp",
+    "warp terminal",
+    "warp dev"
+   ],
+   "logo": "warp.svg",
+   "common_aliases": [
+    "warp"
+   ]
+  },
+  {
+   "id": "zed",
+   "name": "Zed",
+   "aliases": [
+    "zed",
+    "zed editor",
+    "zed dev"
+   ],
+   "logo": "zed.svg"
+  },
+  {
+   "id": "vscode",
+   "name": "Visual Studio Code",
+   "aliases": [
+    "vs code",
+    "vscode",
+    "visual studio code",
+    "v s code",
+    "vs-code",
+    "visual studio"
+   ],
+   "logo": "vscode.svg"
+  },
+  {
+   "id": "jetbrains",
+   "name": "JetBrains",
+   "aliases": [
+    "jetbrains",
+    "jet brains"
+   ],
+   "logo": "jetbrains.svg"
+  },
+  {
+   "id": "xcode",
+   "name": "Xcode",
+   "aliases": [
+    "xcode",
+    "x code",
+    "ex code"
+   ],
+   "logo": "xcode.svg"
+  },
+  {
+   "id": "android-studio",
+   "name": "Android Studio",
+   "aliases": [
+    "android studio",
+    "androidstudio"
+   ],
+   "logo": "android-studio.svg"
+  },
+  {
+   "id": "python",
+   "name": "Python",
+   "aliases": [
+    "python"
+   ],
+   "logo": "python.svg"
+  },
+  {
+   "id": "javascript",
+   "name": "JavaScript",
+   "aliases": [
+    "javascript",
+    "java script"
+   ],
+   "logo": "javascript.svg"
+  },
+  {
+   "id": "typescript",
+   "name": "TypeScript",
+   "aliases": [
+    "typescript",
+    "type script"
+   ],
+   "logo": "typescript.svg"
+  },
+  {
+   "id": "nodejs",
+   "name": "Node.js",
+   "aliases": [
+    "node js",
+    "nodejs",
+    "node.js"
+   ],
+   "logo": "nodejs.svg"
+  },
+  {
+   "id": "bun",
+   "name": "Bun",
+   "aliases": [
+    "bun",
+    "bun js",
+    "bunjs",
+    "bun runtime"
+   ],
+   "logo": "bun.svg",
+   "common_aliases": [
+    "bun"
+   ]
+  },
+  {
+   "id": "deno",
+   "name": "Deno",
+   "aliases": [
+    "deno",
+    "deno js",
+    "denojs",
+    "deno deploy"
+   ],
+   "logo": "deno.svg"
+  },
+  {
+   "id": "react",
+   "name": "React",
+   "aliases": [
+    "react",
+    "react js",
+    "reactjs",
+    "react.js"
+   ],
+   "logo": "react.svg",
+   "common_aliases": [
+    "react"
+   ]
+  },
+  {
+   "id": "nextjs",
+   "name": "Next.js",
+   "aliases": [
+    "next js",
+    "nextjs",
+    "next.js",
+    "next dot js"
+   ],
+   "logo": "nextjs.svg"
+  },
+  {
+   "id": "vite",
+   "name": "Vite",
+   "aliases": [
+    "vite",
+    "veet",
+    "vite js"
+   ],
+   "logo": "vite.svg"
+  },
+  {
+   "id": "tailwindcss",
+   "name": "Tailwind CSS",
+   "aliases": [
+    "tailwind",
+    "tailwind css",
+    "tailwindcss",
+    "tail wind",
+    "tailwind c s s"
+   ],
+   "logo": "tailwindcss.svg"
+  },
+  {
+   "id": "svelte",
+   "name": "Svelte",
+   "aliases": [
+    "svelte"
+   ],
+   "logo": "svelte.svg"
+  },
+  {
+   "id": "vue",
+   "name": "Vue",
+   "aliases": [
+    "vue",
+    "vue js",
+    "vuejs",
+    "view js",
+    "vue.js"
+   ],
+   "logo": "vue.svg"
+  },
+  {
+   "id": "rust",
+   "name": "Rust",
+   "aliases": [
+    "rust",
+    "rust lang",
+    "rustlang"
+   ],
+   "logo": "rust.svg",
+   "common_aliases": [
+    "rust"
+   ]
+  },
+  {
+   "id": "go",
+   "name": "Go",
+   "aliases": [
+    "go",
+    "golang",
+    "go lang"
+   ],
+   "logo": "go.svg",
+   "common_aliases": [
+    "go"
+   ]
+  },
+  {
+   "id": "swift",
+   "name": "Swift",
+   "aliases": [
+    "swift",
+    "swiftui",
+    "swift ui"
+   ],
+   "logo": "swift.svg",
+   "common_aliases": [
+    "swift"
+   ]
+  },
+  {
+   "id": "kotlin",
+   "name": "Kotlin",
+   "aliases": [
+    "kotlin",
+    "kotlin multiplatform"
+   ],
+   "logo": "kotlin.svg"
+  },
+  {
+   "id": "cplusplus",
+   "name": "C++",
+   "aliases": [
+    "c plus plus",
+    "c++",
+    "cpp",
+    "c plus"
+   ],
+   "logo": "cplusplus.svg"
+  },
+  {
+   "id": "html5",
+   "name": "HTML5",
+   "aliases": [
+    "html",
+    "html5",
+    "html 5",
+    "h t m l"
+   ],
+   "logo": "html5.svg"
+  },
+  {
+   "id": "css",
+   "name": "CSS",
+   "aliases": [
+    "css",
+    "c s s",
+    "css3",
+    "cascading style sheets"
+   ],
+   "logo": "css.svg"
+  },
+  {
+   "id": "docker",
+   "name": "Docker",
+   "aliases": [
+    "docker",
+    "dockers"
+   ],
+   "logo": "docker.svg"
+  },
+  {
+   "id": "git",
+   "name": "Git",
+   "aliases": [
+    "git"
+   ],
+   "logo": "git.svg"
+  },
+  {
+   "id": "gitlab",
+   "name": "GitLab",
+   "aliases": [
+    "gitlab",
+    "git lab",
+    "gitlab ci"
+   ],
+   "logo": "gitlab.svg"
+  },
+  {
+   "id": "npm",
+   "name": "npm",
+   "aliases": [
+    "npm",
+    "n p m",
+    "npx"
+   ],
+   "logo": "npm.svg"
+  },
+  {
+   "id": "pnpm",
+   "name": "pnpm",
+   "aliases": [
+    "pnpm",
+    "p npm",
+    "performant npm"
+   ],
+   "logo": "pnpm.svg"
+  },
+  {
+   "id": "homebrew",
+   "name": "Homebrew",
+   "aliases": [
+    "homebrew",
+    "home brew"
+   ],
+   "logo": "homebrew.svg"
+  },
+  {
+   "id": "postgresql",
+   "name": "PostgreSQL",
+   "aliases": [
+    "postgres",
+    "postgresql",
+    "postgres sql",
+    "post gres",
+    "postgress",
+    "post gress q l"
+   ],
+   "logo": "postgresql.svg"
+  },
+  {
+   "id": "sqlite",
+   "name": "SQLite",
+   "aliases": [
+    "sqlite",
+    "sequel lite",
+    "sql lite",
+    "s q lite"
+   ],
+   "logo": "sqlite.svg"
+  },
+  {
+   "id": "redis",
+   "name": "Redis",
+   "aliases": [
+    "redis",
+    "redis cache"
+   ],
+   "logo": "redis.svg"
+  },
+  {
+   "id": "mongodb",
+   "name": "MongoDB",
+   "aliases": [
+    "mongodb",
+    "mongo db",
+    "mongo",
+    "mongo d b"
+   ],
+   "logo": "mongodb.svg"
+  },
+  {
+   "id": "prisma",
+   "name": "Prisma",
+   "aliases": [
+    "prisma",
+    "prisma orm"
+   ],
+   "logo": "prisma.svg"
+  },
+  {
+   "id": "drizzle",
+   "name": "Drizzle",
+   "aliases": [
+    "drizzle",
+    "drizzle orm",
+    "drizzle kit"
+   ],
+   "logo": "drizzle.svg"
+  },
+  {
+   "id": "threejs",
+   "name": "three.js",
+   "aliases": [
+    "three js",
+    "threejs",
+    "three.js",
+    "3 js",
+    "three dot js"
+   ],
+   "logo": "threejs.svg"
+  },
+  {
+   "id": "unity",
+   "name": "Unity",
+   "aliases": [
+    "unity",
+    "unity engine",
+    "unity 3d",
+    "unity game engine"
+   ],
+   "logo": "unity.svg",
+   "common_aliases": [
+    "unity"
+   ]
+  },
+  {
+   "id": "unreal-engine",
+   "name": "Unreal Engine",
+   "aliases": [
+    "unreal engine",
+    "unreal",
+    "unreal engine 5",
+    "ue5"
+   ],
+   "logo": "unreal-engine.svg"
+  },
+  {
+   "id": "godot",
+   "name": "Godot",
+   "aliases": [
+    "godot",
+    "godot engine"
+   ],
+   "logo": "godot.svg"
+  },
+  {
+   "id": "blender",
+   "name": "Blender",
+   "aliases": [
+    "blender",
+    "blender 3d",
+    "blender cycles"
+   ],
+   "logo": "blender.svg",
+   "common_aliases": [
+    "blender"
+   ]
+  },
+  {
+   "id": "electron",
+   "name": "Electron",
+   "aliases": [
+    "electron",
+    "electron js",
+    "electronjs",
+    "electron app"
+   ],
+   "logo": "electron.svg",
+   "common_aliases": [
+    "electron"
+   ]
+  },
+  {
+   "id": "expo",
+   "name": "Expo",
+   "aliases": [
+    "expo",
+    "expo go",
+    "expo dev",
+    "expo react native"
+   ],
+   "logo": "expo.svg",
+   "common_aliases": [
+    "expo"
+   ]
+  },
+  {
+   "id": "flutter",
+   "name": "Flutter",
+   "aliases": [
+    "flutter",
+    "flutter app",
+    "flutter dart"
+   ],
+   "logo": "flutter.svg",
+   "common_aliases": [
+    "flutter"
+   ]
+  },
+  {
+   "id": "ffmpeg",
+   "name": "FFmpeg",
+   "aliases": [
+    "ffmpeg",
+    "f f m peg",
+    "ff mpeg",
+    "ffmpeg command"
+   ],
+   "logo": "ffmpeg.svg"
+  },
+  {
+   "id": "netlify",
+   "name": "Netlify",
+   "aliases": [
+    "netlify",
+    "net lify",
+    "netlify deploy"
+   ],
+   "logo": "netlify.svg"
+  },
+  {
+   "id": "aws",
+   "name": "Amazon Web Services",
+   "aliases": [
+    "aws",
+    "a w s",
+    "amazon web services",
+    "amazon aws",
+    "aws lambda"
+   ],
+   "logo": "aws.svg"
+  },
+  {
+   "id": "google-cloud",
+   "name": "Google Cloud",
+   "aliases": [
+    "google cloud",
+    "gcp",
+    "google cloud platform",
+    "g c p"
+   ],
+   "logo": "google-cloud.svg"
+  },
+  {
+   "id": "azure",
+   "name": "Microsoft Azure",
+   "aliases": [
+    "azure",
+    "microsoft azure",
+    "azure cloud"
+   ],
+   "logo": "azure.svg"
+  },
+  {
+   "id": "firebase",
+   "name": "Firebase",
+   "aliases": [
+    "firebase",
+    "google firebase"
+   ],
+   "logo": "firebase.svg"
+  },
+  {
+   "id": "supabase",
+   "name": "Supabase",
+   "aliases": [
+    "supabase",
+    "super base",
+    "supa base",
+    "supabass"
+   ],
+   "logo": "supabase.svg"
+  },
+  {
+   "id": "fly-io",
+   "name": "Fly.io",
+   "aliases": [
+    "fly io",
+    "fly.io",
+    "fly dot io",
+    "flyio"
+   ],
+   "logo": "fly-io.svg"
+  },
+  {
+   "id": "railway",
+   "name": "Railway",
+   "aliases": [
+    "railway",
+    "railway app",
+    "rail way"
+   ],
+   "logo": "railway.svg",
+   "common_aliases": [
+    "railway",
+    "rail way"
+   ]
+  },
+  {
+   "id": "render",
+   "name": "Render",
+   "aliases": [
+    "render",
+    "render.com",
+    "render dot com",
+    "render cloud"
+   ],
+   "logo": "render.svg",
+   "common_aliases": [
+    "render"
+   ]
+  },
+  {
+   "id": "digitalocean",
+   "name": "DigitalOcean",
+   "aliases": [
+    "digitalocean",
+    "digital ocean"
+   ],
+   "logo": "digitalocean.svg"
+  },
+  {
+   "id": "sentry",
+   "name": "Sentry",
+   "aliases": [
+    "sentry",
+    "sentry io",
+    "sentry.io",
+    "sentry dev"
+   ],
+   "logo": "sentry.svg",
+   "common_aliases": [
+    "sentry"
+   ]
+  },
+  {
+   "id": "notion",
+   "name": "Notion",
+   "aliases": [
+    "notion",
+    "notion ai",
+    "notion so",
+    "notion calendar"
+   ],
+   "logo": "notion.svg",
+   "common_aliases": [
+    "notion"
+   ]
+  },
+  {
+   "id": "linear",
+   "name": "Linear",
+   "aliases": [
+    "linear",
+    "linear app",
+    "linear issues"
+   ],
+   "logo": "linear.svg",
+   "common_aliases": [
+    "linear"
+   ]
+  },
+  {
+   "id": "figma",
+   "name": "Figma",
+   "aliases": [
+    "figma",
+    "fig ma",
+    "figma make",
+    "figma design"
+   ],
+   "logo": "figma.svg"
+  },
+  {
+   "id": "make",
+   "name": "Make",
+   "aliases": [
+    "make",
+    "make.com",
+    "make dot com",
+    "integromat",
+    "make scenarios"
+   ],
+   "logo": "make.svg",
+   "common_aliases": [
+    "make"
+   ]
+  },
+  {
+   "id": "zapier",
+   "name": "Zapier",
+   "aliases": [
+    "zapier",
+    "zappier",
+    "zapier zaps"
+   ],
+   "logo": "zapier.svg"
+  },
+  {
+   "id": "n8n",
+   "name": "n8n",
+   "aliases": [
+    "n8n",
+    "n eight n",
+    "n 8 n",
+    "n8n workflow"
+   ],
+   "logo": "n8n.svg"
+  },
+  {
+   "id": "airtable",
+   "name": "Airtable",
+   "aliases": [
+    "airtable",
+    "air table",
+    "airtable base"
+   ],
+   "logo": "airtable.svg"
+  },
+  {
+   "id": "google-drive",
+   "name": "Google Drive",
+   "aliases": [
+    "google drive",
+    "gdrive",
+    "g drive"
+   ],
+   "logo": "google-drive.svg"
+  },
+  {
+   "id": "google-docs",
+   "name": "Google Docs",
+   "aliases": [
+    "google docs",
+    "google doc",
+    "gdocs",
+    "g docs"
+   ],
+   "logo": "google-docs.svg"
+  },
+  {
+   "id": "google-sheets",
+   "name": "Google Sheets",
+   "aliases": [
+    "google sheets",
+    "google sheet",
+    "gsheets",
+    "g sheets"
+   ],
+   "logo": "google-sheets.svg"
+  },
+  {
+   "id": "gmail",
+   "name": "Gmail",
+   "aliases": [
+    "gmail",
+    "g mail",
+    "google mail"
+   ],
+   "logo": "gmail.svg"
+  },
+  {
+   "id": "obsidian",
+   "name": "Obsidian",
+   "aliases": [
+    "obsidian",
+    "obsidian md",
+    "obsidian vault",
+    "obsidian notes"
+   ],
+   "logo": "obsidian.svg",
+   "common_aliases": [
+    "obsidian"
+   ]
+  },
+  {
+   "id": "raycast",
+   "name": "Raycast",
+   "aliases": [
+    "raycast",
+    "ray cast",
+    "raycast ai"
+   ],
+   "logo": "raycast.svg"
+  },
+  {
+   "id": "loom",
+   "name": "Loom",
+   "aliases": [
+    "loom",
+    "loom video",
+    "loom recording"
+   ],
+   "logo": "loom.svg",
+   "common_aliases": [
+    "loom"
+   ]
+  },
+  {
+   "id": "calendly",
+   "name": "Calendly",
+   "aliases": [
+    "calendly",
+    "calendley",
+    "calendly link"
+   ],
+   "logo": "calendly.svg"
+  },
+  {
+   "id": "1password",
+   "name": "1Password",
+   "aliases": [
+    "1password",
+    "one password",
+    "1 password",
+    "onepassword"
+   ],
+   "logo": "1password.svg"
+  },
+  {
+   "id": "trello",
+   "name": "Trello",
+   "aliases": [
+    "trello",
+    "trello board"
+   ],
+   "logo": "trello.svg"
+  },
+  {
+   "id": "asana",
+   "name": "Asana",
+   "aliases": [
+    "asana",
+    "asana tasks"
+   ],
+   "logo": "asana.svg"
+  },
+  {
+   "id": "clickup",
+   "name": "ClickUp",
+   "aliases": [
+    "clickup",
+    "click up",
+    "clickup tasks"
+   ],
+   "logo": "clickup.svg"
+  },
+  {
+   "id": "miro",
+   "name": "Miro",
+   "aliases": [
+    "miro",
+    "miro board",
+    "miro whiteboard"
+   ],
+   "logo": "miro.svg"
+  },
+  {
+   "id": "obs-studio",
+   "name": "OBS Studio",
+   "aliases": [
+    "obs",
+    "obs studio",
+    "o b s",
+    "open broadcaster",
+    "open broadcaster software"
+   ],
+   "logo": "obs-studio.svg"
+  },
+  {
+   "id": "davinci-resolve",
+   "name": "DaVinci Resolve",
+   "aliases": [
+    "davinci resolve",
+    "da vinci resolve",
+    "davinci",
+    "da vinci"
+   ],
+   "logo": "davinci-resolve.svg"
+  },
+  {
+   "id": "capcut",
+   "name": "CapCut",
+   "aliases": [
+    "capcut",
+    "cap cut",
+    "capcut pro",
+    "cap cuts"
+   ],
+   "logo": "capcut.svg"
+  },
+  {
+   "id": "descript",
+   "name": "Descript",
+   "aliases": [
+    "descript",
+    "descript overdub",
+    "descript studio"
+   ],
+   "logo": "mono/descript-black.svg"
+  },
+  {
+   "id": "audacity",
+   "name": "Audacity",
+   "aliases": [
+    "audacity",
+    "audacity audio",
+    "audacity editor"
+   ],
+   "logo": "audacity.svg",
+   "common_aliases": [
+    "audacity"
+   ]
+  },
+  {
+   "id": "pro-tools",
+   "name": "Pro Tools",
+   "aliases": [
+    "pro tools",
+    "protools",
+    "avid pro tools"
+   ],
+   "logo": "pro-tools.svg"
+  },
+  {
+   "id": "bandlab",
+   "name": "BandLab",
+   "aliases": [
+    "bandlab",
+    "band lab",
+    "bandlab studio"
+   ],
+   "logo": "bandlab.svg"
+  },
+  {
+   "id": "youtube-shorts",
+   "name": "YouTube Shorts",
+   "aliases": [
+    "youtube shorts",
+    "youtube short",
+    "yt shorts",
+    "shorts"
+   ],
+   "logo": "youtube-shorts.svg",
+   "common_aliases": [
+    "shorts"
+   ]
+  },
+  {
+   "id": "youtube-music",
+   "name": "YouTube Music",
+   "aliases": [
+    "youtube music",
+    "yt music"
+   ],
+   "logo": "youtube-music.svg"
+  },
+  {
+   "id": "twitch",
+   "name": "Twitch",
+   "aliases": [
+    "twitch",
+    "twitch tv",
+    "twitch dot tv",
+    "twitch.tv"
+   ],
+   "logo": "twitch.svg"
+  },
+  {
+   "id": "kick",
+   "name": "Kick",
+   "aliases": [
+    "kick",
+    "kick streaming",
+    "kick.com",
+    "kick dot com"
+   ],
+   "logo": "kick.svg",
+   "common_aliases": [
+    "kick"
+   ]
+  },
+  {
+   "id": "tiktok",
+   "name": "TikTok",
+   "aliases": [
+    "tiktok",
+    "tik tok",
+    "tick tock",
+    "tic toc"
+   ],
+   "logo": "tiktok.svg"
+  },
+  {
+   "id": "instagram",
+   "name": "Instagram",
+   "aliases": [
+    "instagram",
+    "insta",
+    "ig",
+    "instagram reels",
+    "reels"
+   ],
+   "logo": "instagram.svg",
+   "common_aliases": [
+    "reels",
+    "ig"
+   ]
+  },
+  {
+   "id": "threads",
+   "name": "Threads",
+   "aliases": [
+    "threads",
+    "meta threads",
+    "threads app"
+   ],
+   "logo": "threads.svg",
+   "common_aliases": [
+    "threads"
+   ]
+  },
+  {
+   "id": "facebook",
+   "name": "Facebook",
+   "aliases": [
+    "facebook",
+    "face book",
+    "fb"
+   ],
+   "logo": "facebook.svg"
+  },
+  {
+   "id": "reddit",
+   "name": "Reddit",
+   "aliases": [
+    "reddit",
+    "subreddit"
+   ],
+   "logo": "reddit.svg"
+  },
+  {
+   "id": "linkedin",
+   "name": "LinkedIn",
+   "aliases": [
+    "linkedin",
+    "linked in"
+   ],
+   "logo": "linkedin.png"
+  },
+  {
+   "id": "bluesky",
+   "name": "Bluesky",
+   "aliases": [
+    "bluesky",
+    "blue sky",
+    "bsky"
+   ],
+   "logo": "bluesky.svg",
+   "common_aliases": [
+    "blue sky"
+   ]
+  },
+  {
+   "id": "mastodon",
+   "name": "Mastodon",
+   "aliases": [
+    "mastodon"
+   ],
+   "logo": "mastodon.svg"
+  },
+  {
+   "id": "discord",
+   "name": "Discord",
+   "aliases": [
+    "discord",
+    "discourd",
+    "discord server"
+   ],
+   "logo": "discord.svg"
+  },
+  {
+   "id": "patreon",
+   "name": "Patreon",
+   "aliases": [
+    "patreon",
+    "pay treon",
+    "patreons"
+   ],
+   "logo": "patreon.svg"
+  },
+  {
+   "id": "substack",
+   "name": "Substack",
+   "aliases": [
+    "substack",
+    "sub stack"
+   ],
+   "logo": "substack.svg"
+  },
+  {
+   "id": "medium",
+   "name": "Medium",
+   "aliases": [
+    "medium"
+   ],
+   "logo": "medium.svg",
+   "common_aliases": [
+    "medium"
+   ]
+  },
+  {
+   "id": "spotify",
+   "name": "Spotify",
+   "aliases": [
+    "spotify",
+    "spotifi"
+   ],
+   "logo": "spotify.svg"
+  },
+  {
+   "id": "apple-music",
+   "name": "Apple Music",
+   "aliases": [
+    "apple music"
+   ],
+   "logo": "apple-music.svg"
+  },
+  {
+   "id": "soundcloud",
+   "name": "SoundCloud",
+   "aliases": [
+    "soundcloud",
+    "sound cloud"
+   ],
+   "logo": "soundcloud.svg"
+  },
+  {
+   "id": "bandcamp",
+   "name": "Bandcamp",
+   "aliases": [
+    "bandcamp",
+    "band camp"
+   ],
+   "logo": "bandcamp.svg"
+  },
+  {
+   "id": "tidal",
+   "name": "TIDAL",
+   "aliases": [
+    "tidal"
+   ],
+   "logo": "tidal.svg",
+   "common_aliases": [
+    "tidal"
+   ]
+  },
+  {
+   "id": "snapchat",
+   "name": "Snapchat",
+   "aliases": [
+    "snapchat",
+    "snap chat",
+    "snap"
+   ],
+   "logo": "snapchat.svg",
+   "common_aliases": [
+    "snap"
+   ]
+  },
+  {
+   "id": "whatsapp",
+   "name": "WhatsApp",
+   "aliases": [
+    "whatsapp",
+    "whats app"
+   ],
+   "logo": "whatsapp.svg"
+  },
+  {
+   "id": "telegram",
+   "name": "Telegram",
+   "aliases": [
+    "telegram"
+   ],
+   "logo": "telegram.svg"
+  },
+  {
+   "id": "signal",
+   "name": "Signal",
+   "aliases": [
+    "signal app",
+    "signal messenger",
+    "signal"
+   ],
+   "logo": "signal.svg",
+   "common_aliases": [
+    "signal"
+   ]
+  },
+  {
+   "id": "buffer",
+   "name": "Buffer",
+   "aliases": [
+    "buffer",
+    "buffer app"
+   ],
+   "logo": "buffer.svg",
+   "common_aliases": [
+    "buffer"
+   ]
+  },
+  {
+   "id": "linktree",
+   "name": "Linktree",
+   "aliases": [
+    "linktree",
+    "link tree",
+    "linktr.ee"
+   ],
+   "logo": "linktree.svg"
+  },
+  {
+   "id": "pinterest",
+   "name": "Pinterest",
+   "aliases": [
+    "pinterest"
+   ],
+   "logo": "pinterest.svg"
+  },
+  {
+   "id": "vimeo",
+   "name": "Vimeo",
+   "aliases": [
+    "vimeo"
+   ],
+   "logo": "vimeo.svg"
+  },
+  {
+   "id": "ios",
+   "name": "iOS",
+   "aliases": [
+    "ios",
+    "i o s"
+   ],
+   "logo": "ios.svg"
+  },
+  {
+   "id": "microsoft",
+   "name": "Microsoft",
+   "aliases": [
+    "microsoft",
+    "micro soft",
+    "ms"
+   ],
+   "logo": "microsoft.svg",
+   "common_aliases": [
+    "ms"
+   ]
+  },
+  {
+   "id": "linux",
+   "name": "Linux",
+   "aliases": [
+    "linux",
+    "tux"
+   ],
+   "logo": "linux.svg"
+  },
+  {
+   "id": "ubuntu",
+   "name": "Ubuntu",
+   "aliases": [
+    "ubuntu",
+    "ubuntoo"
+   ],
+   "logo": "ubuntu.svg"
+  },
+  {
+   "id": "android",
+   "name": "Android",
+   "aliases": [
+    "android"
+   ],
+   "logo": "android.svg"
+  },
+  {
+   "id": "chrome",
+   "name": "Chrome",
+   "aliases": [
+    "chrome",
+    "google chrome"
+   ],
+   "logo": "chrome.svg"
+  },
+  {
+   "id": "firefox",
+   "name": "Firefox",
+   "aliases": [
+    "firefox",
+    "fire fox",
+    "mozilla firefox"
+   ],
+   "logo": "firefox.svg"
+  },
+  {
+   "id": "arc",
+   "name": "Arc",
+   "aliases": [
+    "arc browser",
+    "arc"
+   ],
+   "logo": "arc.svg",
+   "common_aliases": [
+    "arc"
+   ]
+  },
+  {
+   "id": "brave",
+   "name": "Brave",
+   "aliases": [
+    "brave",
+    "brave browser"
+   ],
+   "logo": "brave.svg",
+   "common_aliases": [
+    "brave"
+   ]
+  },
+  {
+   "id": "nvidia",
+   "name": "NVIDIA",
+   "aliases": [
+    "nvidia",
+    "n video",
+    "envidia",
+    "invidia",
+    "geforce",
+    "rtx",
+    "geforce rtx"
+   ],
+   "logo": "nvidia.svg"
+  },
+  {
+   "id": "amd",
+   "name": "AMD",
+   "aliases": [
+    "amd",
+    "a m d",
+    "ryzen",
+    "radeon"
+   ],
+   "logo": "amd.svg"
+  },
+  {
+   "id": "intel",
+   "name": "Intel",
+   "aliases": [
+    "intel"
+   ],
+   "logo": "intel.svg"
+  },
+  {
+   "id": "raspberry-pi",
+   "name": "Raspberry Pi",
+   "aliases": [
+    "raspberry pi",
+    "raspberry pie",
+    "raspi",
+    "rpi"
+   ],
+   "logo": "raspberry-pi.svg"
+  },
+  {
+   "id": "elgato",
+   "name": "Elgato",
+   "aliases": [
+    "elgato",
+    "el gato"
+   ],
+   "logo": "elgato.svg"
+  },
+  {
+   "id": "razer",
+   "name": "Razer",
+   "aliases": [
+    "razer",
+    "razor"
+   ],
+   "logo": "razer.svg",
+   "common_aliases": [
+    "razor"
+   ]
+  },
+  {
+   "id": "samsung",
+   "name": "Samsung",
+   "aliases": [
+    "samsung",
+    "sam sung"
+   ],
+   "logo": "samsung.svg"
+  },
+  {
+   "id": "sony",
+   "name": "Sony",
+   "aliases": [
+    "sony"
+   ],
+   "logo": "sony.svg"
+  },
+  {
+   "id": "meta",
+   "name": "Meta",
+   "aliases": [
+    "meta",
+    "meta platforms"
+   ],
+   "logo": "meta.svg",
+   "common_aliases": [
+    "meta"
+   ]
+  },
+  {
+   "id": "valve",
+   "name": "Valve",
+   "aliases": [
+    "valve"
+   ],
+   "logo": "valve.svg",
+   "common_aliases": [
+    "valve"
+   ]
+  },
+  {
+   "id": "steam-deck",
+   "name": "Steam Deck",
+   "aliases": [
+    "steam deck",
+    "steamdeck"
+   ],
+   "logo": "steam-deck.svg"
+  },
+  {
+   "id": "arduino",
+   "name": "Arduino",
+   "aliases": [
+    "arduino",
+    "ardwino"
+   ],
+   "logo": "arduino.svg"
+  },
+  {
+   "id": "playstation",
+   "name": "PlayStation",
+   "aliases": [
+    "playstation",
+    "play station",
+    "ps5",
+    "ps4",
+    "ps3",
+    "ps2",
+    "ps1",
+    "psx"
+   ],
+   "logo": "playstation.svg"
+  },
+  {
+   "id": "steam",
+   "name": "Steam",
+   "aliases": [
+    "steam",
+    "steam store"
+   ],
+   "logo": "steam.svg",
+   "common_aliases": [
+    "steam"
+   ]
+  },
+  {
+   "id": "epic-games",
+   "name": "Epic Games",
+   "aliases": [
+    "epic games",
+    "epic games store",
+    "epic launcher"
+   ],
+   "logo": "epic-games.svg"
+  },
+  {
+   "id": "gog",
+   "name": "GOG",
+   "aliases": [
+    "gog",
+    "good old games",
+    "g o g"
+   ],
+   "logo": "gog.png",
+   "plate": "#111111"
+  },
+  {
+   "id": "itch-io",
+   "name": "itch.io",
+   "aliases": [
+    "itch.io",
+    "itch io",
+    "itchio",
+    "itch"
+   ],
+   "logo": "itch-io.svg",
+   "common_aliases": [
+    "itch"
+   ]
+  },
+  {
+   "id": "sega",
+   "name": "Sega",
+   "aliases": [
+    "sega"
+   ],
+   "logo": "sega.svg"
+  },
+  {
+   "id": "square-enix",
+   "name": "Square Enix",
+   "aliases": [
+    "square enix"
+   ],
+   "logo": "square-enix.svg"
+  },
+  {
+   "id": "konami",
+   "name": "Konami",
+   "aliases": [
+    "konami"
+   ],
+   "logo": "konami.svg"
+  },
+  {
+   "id": "activision",
+   "name": "Activision",
+   "aliases": [
+    "activision"
+   ],
+   "logo": "activision.svg"
+  },
+  {
+   "id": "ubisoft",
+   "name": "Ubisoft",
+   "aliases": [
+    "ubisoft",
+    "ubi soft"
+   ],
+   "logo": "ubisoft.svg"
+  },
+  {
+   "id": "ea",
+   "name": "Electronic Arts",
+   "aliases": [
+    "ea",
+    "electronic arts",
+    "ea games"
+   ],
+   "logo": "ea.svg",
+   "common_aliases": [
+    "ea"
+   ]
+  },
+  {
+   "id": "riot-games",
+   "name": "Riot Games",
+   "aliases": [
+    "riot games",
+    "riot"
+   ],
+   "logo": "riot-games.svg",
+   "common_aliases": [
+    "riot"
+   ]
+  },
+  {
+   "id": "league-of-legends",
+   "name": "League of Legends",
+   "aliases": [
+    "league of legends",
+    "league",
+    "lol"
+   ],
+   "logo": "league-of-legends.svg",
+   "common_aliases": [
+    "league",
+    "lol"
+   ]
+  },
+  {
+   "id": "2xko",
+   "name": "2XKO",
+   "aliases": [
+    "2xko",
+    "two x k o",
+    "2 x k o",
+    "to x k o",
+    "twoxko"
+   ],
+   "logo": "2xko.svg"
+  },
+  {
+   "id": "rpcs3",
+   "name": "RPCS3",
+   "aliases": [
+    "rpcs3",
+    "rpcs 3",
+    "r p c s 3"
+   ],
+   "logo": "rpcs3.png"
+  },
+  {
+   "id": "synergy-fgc",
+   "name": "Synergy FGC",
+   "aliases": [
+    "synergy fgc",
+    "synergy",
+    "syn hq"
+   ],
+   "logo": "synergy-fgc.png",
+   "common_aliases": [
+    "synergy"
+   ]
+  },
+  {
+   "id": "retroarch",
+   "name": "RetroArch",
+   "aliases": [
+    "retroarch",
+    "retro arch"
+   ],
+   "logo": "retroarch.svg"
+  },
+  {
+   "id": "dolphin-emulator",
+   "name": "Dolphin Emulator",
+   "aliases": [
+    "dolphin emulator",
+    "dolphin"
+   ],
+   "logo": "dolphin-emulator.svg",
+   "common_aliases": [
+    "dolphin"
+   ]
+  },
+  {
+   "id": "pcsx2",
+   "name": "PCSX2",
+   "aliases": [
+    "pcsx2",
+    "pcsx 2",
+    "p c s x 2",
+    "pcsx too"
+   ],
+   "logo": "pcsx2.png"
+  },
+  {
+   "id": "slippi",
+   "name": "Slippi",
+   "aliases": [
+    "slippi",
+    "slippy",
+    "slippi gg"
+   ],
+   "logo": "slippi.png"
+  },
+  {
+   "id": "bizhawk",
+   "name": "BizHawk",
+   "aliases": [
+    "bizhawk",
+    "biz hawk",
+    "bizhawk emulator"
+   ],
+   "logo": "bizhawk.png"
+  },
+  {
+   "id": "supercombo",
+   "name": "SuperCombo",
+   "aliases": [
+    "supercombo",
+    "super combo",
+    "super combo wiki"
+   ],
+   "logo": "wordmarks/supercombo-wordmark-white.png",
+   "plate": "#111111"
+  },
+  {
+   "id": "dustloop",
+   "name": "Dustloop",
+   "aliases": [
+    "dustloop",
+    "dust loop"
+   ],
+   "logo": "dustloop.png"
+  },
+  {
+   "id": "start-gg",
+   "name": "start.gg",
+   "aliases": [
+    "start.gg",
+    "start gg",
+    "startgg",
+    "start dot gg"
+   ],
+   "logo": "wordmarks/start-gg-wordmark-white.png",
+   "plate": "#111111"
+  },
+  {
+   "id": "red-bull",
+   "name": "Red Bull",
+   "aliases": [
+    "red bull",
+    "redbull"
+   ],
+   "logo": "red-bull.svg"
+  },
+  {
+   "id": "guilty-gear-strive",
+   "name": "Guilty Gear Strive",
+   "aliases": [
+    "guilty gear strive",
+    "guilty gear",
+    "gg strive",
+    "ggst",
+    "strive"
+   ],
+   "logo": "wordmarks/guilty-gear-strive-wordmark.png",
+   "common_aliases": [
+    "strive"
+   ]
+  },
+  {
+   "id": "mortal-kombat-1",
+   "name": "Mortal Kombat 1",
+   "aliases": [
+    "mortal kombat 1",
+    "mortal kombat",
+    "mk1",
+    "mk 1",
+    "mortal combat"
+   ],
+   "logo": "mortal-kombat-1.png"
+  },
+  {
+   "id": "super-smash-bros",
+   "name": "Super Smash Bros.",
+   "aliases": [
+    "super smash bros",
+    "super smash brothers",
+    "smash bros",
+    "smash ultimate",
+    "smash",
+    "melee"
+   ],
+   "logo": "wordmarks/super-smash-bros-wordmark-black.png",
+   "common_aliases": [
+    "smash",
+    "melee"
+   ]
+  },
+  {
+   "id": "tekken-8",
+   "name": "Tekken 8",
+   "aliases": [
+    "tekken 8",
+    "tekken eight",
+    "t8"
+   ],
+   "logo": "wordmarks/tekken-8-wordmark.png",
+   "plate": "#111111"
+  },
+  {
+   "id": "tekken-world-tour",
+   "name": "Tekken World Tour",
+   "aliases": [
+    "tekken world tour",
+    "twt"
+   ],
+   "logo": "wordmarks/tekken-world-tour-wordmark.png"
+  },
+  {
+   "id": "fatal-fury",
+   "name": "Fatal Fury",
+   "aliases": [
+    "fatal fury",
+    "city of the wolves",
+    "cotw"
+   ],
+   "logo": "wordmarks/fatal-fury-wordmark-white.svg",
+   "plate": "#111111"
+  },
+  {
+   "id": "stripe",
+   "name": "Stripe",
+   "aliases": [
+    "stripe"
+   ],
+   "logo": "stripe.svg",
+   "common_aliases": [
+    "stripe"
+   ]
+  },
+  {
+   "id": "paypal",
+   "name": "PayPal",
+   "aliases": [
+    "paypal",
+    "pay pal"
+   ],
+   "logo": "paypal.svg"
+  },
+  {
+   "id": "shopify",
+   "name": "Shopify",
+   "aliases": [
+    "shopify"
+   ],
+   "logo": "shopify.svg"
+  },
+  {
+   "id": "gumroad",
+   "name": "Gumroad",
+   "aliases": [
+    "gumroad",
+    "gum road"
+   ],
+   "logo": "gumroad.svg"
+  },
+  {
+   "id": "lemon-squeezy",
+   "name": "Lemon Squeezy",
+   "aliases": [
+    "lemon squeezy",
+    "lemonsqueezy",
+    "lemon squeezee"
+   ],
+   "logo": "lemon-squeezy.svg"
+  },
+  {
+   "id": "ko-fi",
+   "name": "Ko-fi",
+   "aliases": [
+    "ko-fi",
+    "kofi",
+    "ko fi"
+   ],
+   "logo": "ko-fi.svg"
+  },
+  {
+   "id": "cash-app",
+   "name": "Cash App",
+   "aliases": [
+    "cash app",
+    "cashapp"
+   ],
+   "logo": "cash-app.svg"
+  },
+  {
+   "id": "venmo",
+   "name": "Venmo",
+   "aliases": [
+    "venmo"
+   ],
+   "logo": "venmo.svg"
+  },
+  {
+   "id": "amazon",
+   "name": "Amazon",
+   "aliases": [
+    "amazon",
+    "amazon.com"
+   ],
+   "logo": "amazon.png"
+  },
+  {
+   "id": "etsy",
+   "name": "Etsy",
+   "aliases": [
+    "etsy"
+   ],
+   "logo": "etsy.svg"
+  },
+  {
+   "id": "kickstarter",
+   "name": "Kickstarter",
+   "aliases": [
+    "kickstarter",
+    "kick starter"
+   ],
+   "logo": "kickstarter.svg"
+  },
+  {
+   "id": "apple-pay",
+   "name": "Apple Pay",
+   "aliases": [
+    "apple pay"
+   ],
+   "logo": "apple-pay.svg"
+  }
+ ]
+}

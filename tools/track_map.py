@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10,<3.14"
-# dependencies = ["librosa>=0.10", "numpy", "soundfile", "scipy"]
+# dependencies = ["librosa>=0.10", "numpy", "soundfile", "scipy", "uppercut-beat-grid[librosa]>=1.3.0"]
 # ///
 """Map a supplied track for a music-led edit: tempo grid, bars, sections, groove, lyric anchors, per-frame features.
 
 Usage:
   track_map.py SONG --out map.json [--md MAP.md] [--window 0:45] [--stems DIR [--stems-start S] | --separate]
                [--words] [--fps 60] [--offset 0.0] [--duration S] [--beats-per-bar 4] [--downbeat BEAT_INDEX]
-               [--bpm-hint BPM | --grid-from MAP.json] [--peaks 3000]
+               [--bpm-hint BPM | --grid-from MAP.json] [--peaks 3000] [--drift] [--hits hits.json]
+  track_map.py SONG --compare REF [--out compare.json]
   --window START:END  song seconds to analyse (0:45 = the first 45 s; "30:" = 30 s to the end; default whole song).
   --offset S          edit time T = song time + S (the song starts S seconds into the edit). Per-frame data covers
                       T = 0 .. --duration (default: window end + offset) and is zero outside the window; the beat
@@ -21,23 +22,37 @@ Usage:
                       lyric ANCHORS for timing only; never put ASR words on screen as lyrics.
   --downbeat K        beat K (0-based, counted from the first beat in the window) is a downbeat.
   --bpm-hint BPM      search only around this tempo (no octave choice), for a track the prior gets wrong.
+  --onsets START:END  song seconds: the onsets on the vocal stem there, one per syllable, printed and written to the
+                      map's "onsets" in edit time (an overlay per syllable). Word times cannot give these. Without
+                      --stems or --separate the stems are separated first.
+  --drift             per 10 s window, how far the onsets sit from the constant grid; over 20 ms spread prints DRIFT.
+  --hits OUT          weighted hits for a cut list: drum return 1.6, section 2.0, clap 1.0, phrase 0.9 (with --words),
+                      kick 0.8, bass 0.7, hat 0.2, scaled by strength and bar position. beat_grid.py cuts reads it.
+  --compare REF       print band balance, side/mid width, onsets per second and RMS of SONG against REF, and stop.
   --grid-from MAP     reuse an earlier map's grid (period, first beat, downbeat, beats per bar), its loudness
                       references and, when no stem option is given, its stems: the window then only slices features,
                       events, groove and wave. Map the song once (--window 0:60 or the whole song), then map each
                       edit window with --grid-from. A grid beat up to 20 ms before the window start opens it.
 
-Tempo: a constant period and phase, grid-searched on the onset envelope (hop 128 at 44.1 kHz) around the librosa
-estimate and its x2 and x0.5 octaves (+-5 %, period step 0.02 %, phase step 2 ms). Score = mean of the maximum onset
+Tempo: uppercut-beat-grid's fit of a constant period and phase, grid-searched on librosa's onset envelope (hop 128 at
+44.1 kHz) around librosa's estimate and its x0.5, x2/3, x3/2 and x2 multiples (+-5 %, period step 0.02 %, phase step
+2 ms). Score = mean of the maximum onset
 strength within +-10 ms of each grid beat. That score always favours the slower octave (it keeps the stronger half of
 the beats: 0.91 at 62.5 BPM vs 0.68 at 125 on the test song), so the octave is chosen by score x librosa's tempo
 prior (log-normal, 120 BPM, one-octave sigma). The winner is refined by weighted least squares on the envelope peak
 nearest each beat (+-25 ms, the stronger half of the beats), because the +-10 ms score is flat in phase.
+The 2/3 and 3/2 multiples are searched too. A winner under 80 BPM is a half-time reading when the grid at double the
+tempo scores at least 0.65 of it (there are onsets between the beats): the doubled grid is used and `doubled_from`
+records the slow one. Every slow beat is on the doubled grid, so cuts lose nothing; --bpm-hint picks another reading.
 Confidence = best score / mean of the max-filtered envelope (what a random grid scores). Below 3.0 the tool prints
-"no stable tempo" and exits 1. Measured 2026-09-29 (song: "Changed My Phone" remix, 320 kbps MP3):
+"no stable tempo" and exits 1. A song whose grid changes part way (a slowed intro or outro, a second beat, an edit that
+drops half a beat) is split there, and each part gets its own beats, downbeat and bars; the map's `tempoSections` lists
+them in edit time and `period` and `beat0` are the longest part's. --downbeat K settles the part that beat K is in.
+Measured 2026-09-29 (song A, 125 BPM, 320 kbps MP3):
   song 0:45                        conf 5.04 -> 124.997 BPM, period 0.480011 s, first beat 0.056 s, residual 12.6 ms
   song 0:15 (intro, no drums)      conf 6.45 -> 125.026 BPM
   song 0:30 / 10:45 / 30:90 / all  conf 5.62 / 4.91 / 4.61 / 5.05 -> 124.961 / 124.992 / 124.985 / 124.997 BPM
-  song 0:8                         conf 12.4 -> 62.4 BPM: too few beats, the prior loses; use --bpm-hint
+  song 0:8                         conf 12.4 -> 62.4 BPM before the half-time check (too few beats for the prior)
   pink noise 20 s (anoisesrc)      conf 1.66 (its slower octave 2.27) -> "no stable tempo", exit 1
   white noise 20 s                 conf 1.77 (2.21) -> exit 1
   The run's hand grid was 0.48005 s / 0.058 s: 0.04 ms per beat and 2 ms of phase from this fit.
@@ -47,12 +62,12 @@ separation bleed does not count); local peaks of at least 20 dB and half the lar
 bass or drums entrance: the stem's first beat within 6 dB of its loud beats (stepped back up to 3 beats while it is
 present), after 2 bars averaging 24 dB or more under them; it votes its rise. A stem loud at the window start has
 none. Low-band (<150 Hz) energy is only the fallback when nothing votes, and the first vocal entrance is only
-reported (phrases start on pickups: DemoIdent' first line starts on beat 3 of bar 6). When the cues disagree the tool
+reported (phrases start on pickups: song B's first line starts on beat 3 of bar 6). When the cues disagree the tool
 prints the per-phase votes, every cue, and the check to make; --downbeat settles it. Measured 2026-09-29:
-  "Changed My Phone" 0:45 / 10:45 / 0:30 / 30:90 / whole song: right, unanimous (0:45: changes at beats 32, 64, 72
+  song A 0:45 / 10:45 / 0:30 / 30:90 / whole song: right, unanimous (0:45: changes at beats 32, 64, 72
   and the bass entrance at 32; whole song: 11 changes, all phase 0; low-band energy by phase 0.85 / 1.00 / 0.49 /
   0.54 would pick beat 1: the 808 lands on beat 1 of odd bars and beat 2 of even bars).
-  "DemoIdent" (140 BPM; owner: the bass enters on bar 9 = beat 32) 0:60: right, 86 % (phase 0: changes at 16, 32, 100
+  Song B (140 BPM; the bass enters on bar 9 = beat 32) 0:60: right, 86 % (phase 0: changes at 16, 32, 100
   and the bass entrance at 32; the change at 129 votes phase 1, where the bass comes back on beat 3 of bar 33).
   The previous one-bar windows voted the groove's bass gap (beats 46, 50, 78, 82, 130, 134: phase 2 316 dB vs
   phase 0 237 dB), no phase reached 2/3, and low-band energy picked beat 3 with no note. 10:60 right (83 %), 0:30
@@ -70,23 +85,23 @@ ref, . none; ref = the voice's loud bars, so a silent bar reads as dots) from sp
 <100 Hz), kick (drums <120 Hz), clap (drums 150-2500 Hz), hat (drums >6 kHz). Test song: clap `........X.......`
 (beat 3) in every hook bar; bass X on beat 1 of odd hook bars and beat 2 of even ones.
 The loudness references (presence, groove, envelopes, bands) are the window's own unless --grid-from supplies them
-(`refs` in the JSON). DemoIdent ident window 12.033:15.41 with --bpm-hint 140.018 alone refits to 139.655 BPM with
+(`refs` in the JSON). Song B's ident window 12.033:15.41 with --bpm-hint 140.018 alone refits to 139.655 BPM with
 its first beat on 12.461 (beat 29), so --downbeat 0 marks the wrong beat; window 0:15.48 reads bar 9's bass as
 `XxXXXxxxXXXXXXXX` (12 X: its one bass bar is its own reference). With --grid-from the 0:60 map it keeps 140.018 BPM,
 bars 8-9 (9 partial, 3.88 beats), bass `X...X...Xxxxxxxx` as in the 0:60 map, and grid hits bass 1.964, 2.392,
-2.821 and clap 2.821, 3.464 (T = song - 11.783). On "Changed My Phone" 0:45 every tempo, grid, feature, band, wave
+2.821 and clap 2.821, 3.464 (T = song - 11.783). On song A 0:45 every tempo, grid, feature, band, wave
 and event value is unchanged from the previous version; only the partial bar 24 is new.
 Negative controls: --grid-from with a missing file, broken JSON, a non-numeric period, an unstable map, or a JSON
 that is not a track map exits 1 naming the problem; --grid-from with --bpm-hint exits 1.
 Stem check: sum of stems vs mix, aligned -33.9 dB; the same stems 20 ms late +2.1 dB (warns above -10 dB).
 
-JSON (the schema the HyperFrames audio kit of the Demo Artist trailer read; times are edit time unless named song):
+JSON (the schema the HyperFrames audio kit of an example trailer read; times are edit time unless named song):
 fps, preroll (= offset), offset, songStop, period, beat0, bars (downbeat times), beats, features{mix,bass,drums,vox,
 mel} (per-frame RMS envelopes, instant attack, 0.10-0.23 s release, 0-1.2), bands (per frame, 32 log bands
 40 Hz-16 kHz as 0-99), events{bass,kick,clap,hat,mel (onset times), words ({t,e}), grid{bass,kick,clap,hat} (X steps
 snapped to the grid)}, wave{start (the edit time where peaks[0] plays: window start + offset; equals offset only
 when the window starts at song 0), dur, peaks[[min,max]...]}; plus tempo, downbeat (with votes and cues), beatOrigin
-(song time of beat 0 for beat numbers), stems, refs, barMap (per-bar RMS, presence, groove; partial), sections,
+(song time of beat 0 for beat numbers), tempoSections [{start, end, bpm, period, speed, beat0, downbeat}] (edit time), stems, refs, barMap (per-bar RMS, presence, groove; partial), sections,
 words ({w,s,e} in song time). With --window 0:31.26 --offset 1.442 --duration 40 the
 envelopes match that run's data/audio.json at correlation 1.0000 (max difference 0.024), bands match except the two
 frames at the window edge, and grid claps sit within 2.4 ms of its hand-placed claps.
@@ -97,6 +112,15 @@ sections are omitted. Subprocess versions that worked 2026-09-29: demucs 4.1.0 +
 import argparse, json, os, shutil, subprocess, sys, tempfile
 
 import numpy as np
+
+from output_path import output_path
+
+try:
+    import uppercut_beat_grid as grid_kit
+except ImportError:
+    from kitshim import rerun
+    rerun(__file__, "uppercut-beat-grid[librosa]>=1.3.0")
+grid_kit.prepare_numba_cache()    # before librosa
 
 SR = 44100
 HOP = 128
@@ -142,64 +166,119 @@ def parse_window(text, song_dur):
 
 # ---------------------------------------------------------------- tempo
 def fit_tempo(y, bpm_hint=None):
+    """(uppercut-beat-grid's constant-tempo fit on librosa's envelope, the envelope, its seconds per frame)."""
+    fit, env, hs = grid_kit.fit_tempo_librosa(y, SR, bpm_hint)
+    fit["librosa_bpm"] = fit.pop("estimate_bpm")
+    return {**fit, "threshold": MIN_CONFIDENCE}, env, hs
+
+
+def print_drift(d):
+    print("drift against the grid: " + ", ".join(f"{w['start']:g}s {w['offset_ms']:+.0f}" for w in d["windows"])
+          + f" ms; spread {d['spread_ms']:g} ms")
+    if d["spread_ms"] > grid_kit.DRIFT_MS:
+        print(f"  DRIFT over {grid_kit.DRIFT_MS:g} ms: the tempo wanders; place those cuts on the map's events, not on its beats")
+
+
+def tempo_parts(env, hs, tempo, ws, we):
+    """The window's tempo sections in song time, each with its first beat; a steady song is one."""
+    parts = [{**s, "start": round(ws + s["start"], 3), "end": round(ws + s["end"], 3), "beat0": ws + s["phase"]}
+             for s in grid_kit.tempo_sections(env, hs, tempo)]
+    parts[0]["start"], parts[-1]["end"] = ws, we
+    if len(parts) == 1:
+        parts[0].update(period=tempo["period"], bpm=tempo["bpm"], beat0=ws + tempo["phase"])
+    return parts
+
+
+def parts_of(grid, ws, we):
+    """An earlier map's tempo sections inside this window. A beat up to GRID_SNAP_S before the start opens the window."""
+    parts = []
+    for s in grid["parts"]:
+        first, last = s is grid["parts"][0], s is grid["parts"][-1]      # the grid runs on past the mapped window
+        start, end = ws if first else max(ws, s["start"]), we if last else min(we, s["end"])
+        if end - start > s["period"]:
+            T = s["period"]
+            b0 = float(s["beat0"] + np.ceil((start - GRID_SNAP_S - s["beat0"]) / T) * T)
+            if b0 < end:
+                parts.append({**s, "start": start, "end": end, "beat0": b0})
+    return parts
+
+
+def longest(parts):
+    return max(parts, key=lambda s: s["end"] - s["start"])
+
+
+def part_at(parts, t):
+    return next((s for s in parts if t < s["end"]), parts[-1])
+
+
+BANDS = {"low": (20, 150), "lowmid": (150, 500), "mid": (500, 2000), "highmid": (2000, 6000), "high": (6000, 16000)}
+
+
+def profile(path):
+    """Band balance (dB against the whole spectrum), stereo width (side under mid, dB), onsets per second and RMS."""
     import librosa
-    from scipy.ndimage import maximum_filter1d
-    hs = HOP / SR
-    oenv = librosa.onset.onset_strength(y=y, sr=SR, hop_length=HOP, aggregate=np.median)
-    L = len(oenv) * hs
-    rad = int(round(0.010 / hs))
-    mx = maximum_filter1d(oenv, 2 * rad + 1, mode="constant")
-    base = float(mx.mean()) or 1e-9
-    est = bpm_hint or float(np.atleast_1d(librosa.feature.tempo(onset_envelope=oenv, sr=SR, hop_length=HOP))[0])
+    y = np.atleast_2d(librosa.load(path, sr=SR, mono=False)[0])
+    mid = y.mean(0)
+    side = (y[0] - y[-1]) / 2
+    P = (np.abs(librosa.stft(mid, n_fft=4096, hop_length=1024)) ** 2).sum(1)
+    f = librosa.fft_frequencies(sr=SR, n_fft=4096)
+    total = P.sum() + 1e-18
+    rms = lambda x: float(np.sqrt(np.mean(x ** 2)))
+    onsets = librosa.onset.onset_detect(y=mid, sr=SR, units="time")
+    return {"file": path, "seconds": round(len(mid) / SR, 2), "rms_db": round(db(rms(mid)), 1),
+            "bands_db": {k: round(10 * float(np.log10(P[(f >= lo) & (f < hi)].sum() / total + 1e-12)), 1)
+                         for k, (lo, hi) in BANDS.items()},
+            "side_mid_db": round(db(rms(side)) - db(rms(mid)), 1), "onsets_per_s": round(len(onsets) / (len(mid) / SR), 2)}
 
-    def scores(T, phases):
-        k = np.arange(int(L / T) + 1)
-        bt = phases[:, None] + k[None, :] * T
-        ok = bt < L - 0.011
-        v = np.where(ok, mx[np.clip(np.round(bt / hs).astype(int), 0, len(mx) - 1)], 0)
-        return v.sum(1) / np.maximum(ok.sum(1), 1)
 
-    cands = []
-    for m in ((1.0,) if bpm_hint else (0.5, 1.0, 2.0)):
-        T0 = 60.0 / (est * m)
-        best = (-1.0, T0, 0.0)
-        for T in np.arange(T0 * 0.95, T0 * 1.05, T0 * 2e-4):
-            ph = np.arange(0, T, 0.002)
-            s = scores(T, ph)
-            i = int(np.argmax(s))
-            if s[i] > best[0]:
-                best = (float(s[i]), float(T), float(ph[i]))
-        bpm = 60.0 / best[1]
-        prior = 1.0 if bpm_hint else float(np.exp(-0.5 * np.log2(bpm / 120.0) ** 2))
-        cands.append({"bpm": round(bpm, 3), "score": round(best[0], 4), "confidence": round(best[0] / base, 2),
-                      "prior": round(prior, 3), "period": best[1], "phase": best[2]})
-    pick = max(cands, key=lambda c: c["score"] * c["prior"])
-    T, ph = pick["period"], pick["phase"]
-    # Least-squares refinement on the envelope peak nearest each beat (the stronger half of the beats).
-    resid_ms = None
-    for _ in range(2):
-        k = np.arange(int((L - ph) / T))
-        bt = ph + k * T
-        lo = np.clip(np.round((bt - 0.025) / hs).astype(int), 0, len(oenv) - 1)
-        w = int(round(0.05 / hs)) + 1
-        idx = np.clip(lo[:, None] + np.arange(w)[None, :], 0, len(oenv) - 1)
-        j = idx[np.arange(len(k)), np.argmax(oenv[idx], 1)]
-        pt, pv = j * hs, oenv[j]
-        keep = pv >= np.median(pv)
-        if keep.sum() < 4:
-            break
-        sw = np.sqrt(pv[keep])
-        A = np.stack([np.ones(keep.sum()), k[keep]], 1) * sw[:, None]
-        (p0, p1), *_ = np.linalg.lstsq(A, pt[keep] * sw, rcond=None)
-        if abs(p1 - T) > 0.005 * T:     # refinement should only nudge; keep the grid-search answer otherwise
-            break
-        T, ph = float(p1), float(p0) % float(p1)
-        resid_ms = float(np.median(np.abs(pt[keep] - (p0 + p1 * k[keep]))) * 1000)
-    for c in cands:
-        c["period"] = round(c["period"], 6); c["phase"] = round(c["phase"], 4)
-    return {"bpm": round(60.0 / T, 3), "period": round(T, 6), "phase": round(ph, 4),
-            "confidence": pick["confidence"], "threshold": MIN_CONFIDENCE, "stable": pick["confidence"] >= MIN_CONFIDENCE,
-            "librosa_bpm": round(est, 2), "octaves": cands, "fit_residual_ms": None if resid_ms is None else round(resid_ms, 1)}
+def compare(song, ref, out):
+    a, b = profile(song), profile(ref)
+    diff = {"bands_db": {k: round(a["bands_db"][k] - b["bands_db"][k], 1) for k in BANDS},
+            "side_mid_db": round(a["side_mid_db"] - b["side_mid_db"], 1),
+            "onsets_per_s": round(a["onsets_per_s"] - b["onsets_per_s"], 2), "rms_db": round(a["rms_db"] - b["rms_db"], 1)}
+    print(f"{'':14}{'song':>9}{'reference':>11}{'song - ref':>12}")
+    for k in BANDS:
+        print(f"{k + ' dB':14}{a['bands_db'][k]:9}{b['bands_db'][k]:11}{diff['bands_db'][k]:12}")
+    for k, label in (("side_mid_db", "side/mid dB"), ("onsets_per_s", "onsets/s"), ("rms_db", "RMS dBFS")):
+        print(f"{label:14}{a[k]:9}{b[k]:11}{diff[k]:12}")
+    if out:
+        json.dump({"song": a, "reference": b, "difference": diff}, open(out, "w", encoding="utf-8"), indent=1)
+
+
+def drum_returns(env, fps, T):
+    """Edit times where the drum envelope comes back after at least a beat of near-silence."""
+    env = np.asarray(env)
+    loud = env > 0.12 * np.percentile(env, 90) if env.any() else env > 1
+    out, quiet = [], 0
+    for i, on in enumerate(loud):
+        if not on:
+            quiet += 1
+        else:
+            if quiet / fps >= T * 0.9:
+                out.append(i / fps)
+            quiet = 0
+    return out
+
+
+def weighted_hits(res, fluxes, off):
+    """The map's drum and bass onsets, drum returns, section starts and sung phrases, weighed by the kit."""
+    T, bpb = res["period"], res["beatsPerBar"]
+    raw = []
+    for voice in ("kick", "clap", "bass", "hat"):
+        t, flux, ref = fluxes[voice]
+        for et in res["events"][voice]:
+            near = flux[(t >= et - off - 0.02) & (t <= et - off + 0.02)]
+            raw.append((voice, et, float(near.max() / ref) if len(near) else 0.0))
+    raw += [("return", t, 1.0) for t in drum_returns(res["features"]["drums"], res["fps"], T)]
+    raw += [("section", s["start"] + off, 1.0) for s in res["sections"][1:]]
+    words = sorted(res["words"] or [], key=lambda w: w["s"])
+    raw += [("phrase", w["s"] + off, 1.0) for i, w in enumerate(words) if i == 0 or w["s"] - words[i - 1]["e"] > 0.4]
+    hits, parts = [], res["tempoSections"]
+    for s in parts:      # a hit's weight comes from its place in its own part's bar
+        own = [h for h in raw if part_at(parts, h[1]) is s]
+        hits += grid_kit.weigh_hits(own, s["downbeat"], s["period"], bpb) if own else []
+    return {"tool": "track_map", "song": res["song"], "bar": bpb * T, "first_downbeat": res["bars"][0] if res["bars"] else res["beat0"],
+            "hits": hits}
 
 
 # ---------------------------------------------------------------- stems
@@ -252,7 +331,7 @@ def transcribe(vox, ws):
         sf.write(wav, librosa.resample(vox, orig_sr=SR, target_sr=16000), 16000, subtype="PCM_16")
         subprocess.run(["uv", "run", "--python", "3.12", "--with", "faster-whisper", "python", "-c", WHISPER, wav, js],
                        check=True)
-        words = json.load(open(js))
+        words = json.load(open(js, encoding="utf-8"))
     return [{"w": w["w"], "s": round(w["s"] + ws, 3), "e": round(w["e"] + ws, 3)} for w in words]
 
 
@@ -286,7 +365,7 @@ def onset_times(t, flux, ref, rel=0.25):
 def first_entrance(r, loud, bpb, loud_db=None, quiet_db=None):
     """The stem's first loud beat in the window (within loud_db of its loud beats, the 95th percentile) counts as an
     entrance when the 2 bars before it average at least quiet_db under them and the stem stays present for the bar.
-    A stem already loud at the window start has no entrance: a re-entry after a break can be syncopated (DemoIdent'
+    A stem already loud at the window start has no entrance: a re-entry after a break can be syncopated (song B's
     bass comes back on beat 3 of bar 33), so only the first appearance votes. Returns (k, rise in dB) or None."""
     w, loud_db, quiet_db = 2 * bpb, loud_db or ENTER_LOUD_DB, quiet_db or ENTER_QUIET_DB
     k = next((i for i, x in enumerate(r) if x >= loud - loud_db), None)
@@ -349,7 +428,7 @@ def pick_downbeat(stem_y, beats, bpb, T, ws):
         entrance = {"cue": f"{s} enters", "beat": k, "phase": k % bpb, "db": round(-neg_rise, 1)}
         votes[k % bpb] += -neg_rise
         cues.append(entrance)
-    # Reported only: vocal phrases often start on a pickup (DemoIdent' first phrase starts on beat 3 of its bar).
+    # Reported only: vocal phrases often start on a pickup (song B's first phrase starts on beat 3 of its bar).
     v = first_entrance(lev["vocals"], loud["vocals"], bpb, loud_db=10.0)   # a sung line sits further under its peaks
     vocals = {"beat": v[0], "phase": v[0] % bpb, "db": round(v[1], 1)} if v else None
     info = {"lowband_by_phase": lowband, "changes": [{"beat": c["beat"], "db": c["db"]} for c in cues if c["cue"] == "change"],
@@ -460,7 +539,7 @@ def load_grid(path):
     and the loudness references. Exits 1 with the reason when the file cannot serve as a grid."""
     hint = "map the song once first: track_map.py SONG --window 0:60 --out beats/map.json"
     try:
-        g = json.load(open(path))
+        g = json.load(open(path, encoding="utf-8"))
     except FileNotFoundError:
         sys.exit(f"--grid-from {path}: no such file ({hint})")
     except (json.JSONDecodeError, UnicodeDecodeError) as e:
@@ -480,8 +559,12 @@ def load_grid(path):
     if not (0.15 < T < 2.0 and bpb > 0):
         sys.exit(f"--grid-from {path}: period {T} s / {bpb} beats per bar is not a tempo grid")
     b0_song = b0 - off     # the map's first beat in song time
+    parts = [{**s, **{k: s[k] - off for k in ("start", "end", "beat0", "downbeat")}} for s in g.get("tempoSections") or []]
+    window = g.get("window") or [0.0, 0.0]
+    parts = parts or [{"start": window[0], "end": window[1], "period": T, "bpm": round(60 / T, 3), "beat0": b0_song,
+                       "downbeat": b0_song + dphase * T, "speed": 1.0}]
     return {"path": path, "song": g.get("song"), "period": T, "beat0": b0_song, "beatsPerBar": bpb,
-            "downbeat": b0_song + dphase * T, "tempo": g.get("tempo") or {}, "refs": g.get("refs"),
+            "downbeat": b0_song + dphase * T, "parts": parts, "barMap": g.get("barMap") or [], "tempo": g.get("tempo") or {}, "refs": g.get("refs"),
             "stems": g.get("stems") or {}, "window": g.get("window")}
 
 
@@ -489,8 +572,12 @@ def load_grid(path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("song")
-    ap.add_argument("--out", required=True, help="map JSON")
-    ap.add_argument("--md", help="human-readable map (Markdown)")
+    ap.add_argument("--out", type=output_path, help="map JSON (with --compare: the comparison)")
+    ap.add_argument("--hits", type=output_path, help="also write weighted hits here (beat_grid.py cuts and align --hits read them)")
+    ap.add_argument("--onsets", metavar="START:END", help="syllable onsets from the vocal stem in these song seconds")
+    ap.add_argument("--drift", action="store_true", help="report how far the onsets walk off the grid, per 10 s")
+    ap.add_argument("--compare", metavar="REF", help="band balance, width and onset density against a reference")
+    ap.add_argument("--md", type=output_path, help="human-readable map (Markdown)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--stems", help="folder with drums/bass/vocals/other.wav")
     g.add_argument("--separate", action="store_true", help="run Demucs htdemucs on the window (cached)")
@@ -507,8 +594,14 @@ def main():
     ap.add_argument("--grid-from", help="reuse the tempo grid, downbeat and loudness references of an earlier map")
     ap.add_argument("--peaks", type=int, default=3000, help="waveform min/max pairs over the window")
     a = ap.parse_args()
+    if a.compare:
+        return compare(a.song, a.compare, a.out)
+    if not a.out:
+        ap.error("--out is required")
 
     grid = load_grid(a.grid_from) if a.grid_from else None
+    if a.onsets and not (a.stems or a.separate or (grid and grid["stems"].get("dir"))):
+        a.separate = True
     if grid and a.bpm_hint:
         sys.exit("--grid-from and --bpm-hint: pick one (the grid map already fixes the tempo)")
     import librosa
@@ -522,30 +615,38 @@ def main():
         if grid["song"] and os.path.basename(grid["song"]) != os.path.basename(a.song):
             print(f"warning: --grid-from {a.grid_from} maps {os.path.basename(grid['song'])}, not "
                   f"{os.path.basename(a.song)}; the grid only fits the same recording")
-        T, bpb = grid["period"], grid["beatsPerBar"]
-        # first grid beat in the window; a beat up to GRID_SNAP_S before the start counts (a window typed as 12.033
-        # for a downbeat at 12.0328 keeps that bar)
-        beat0 = float(grid["beat0"] + np.ceil((ws - GRID_SNAP_S - grid["beat0"]) / T) * T)
-        if beat0 >= we:
+        bpb, parts = grid["beatsPerBar"], parts_of(grid, ws, we)
+        if not parts:
             sys.exit(f"--window {a.window}: no beat of the --grid-from grid falls inside it")
+        T, beat0 = longest(parts)["period"], longest(parts)["beat0"]
         tempo = {**grid["tempo"], "bpm": round(60.0 / T, 3), "period": T, "phase": round(beat0 - ws, 4),
                  "source": f"--grid-from {a.grid_from}", "grid_window": grid["window"]}
         print(f"tempo {tempo['bpm']} BPM, period {T} s, first beat {beat0:.3f} s (song): from {a.grid_from} "
               f"(window {grid['window']}), not refitted")
     else:
-        tempo = fit_tempo(mix, a.bpm_hint)
+        tempo, onsets_env, onsets_hs = fit_tempo(mix, a.bpm_hint)
         print(f"tempo {tempo['bpm']} BPM, period {tempo['period']} s, first beat {ws + tempo['phase']:.3f} s (song), "
               f"confidence {tempo['confidence']} (threshold {MIN_CONFIDENCE}), fit residual {tempo['fit_residual_ms']} ms")
         print("  octaves: " + "; ".join(f"{c['bpm']} BPM score {c['score']} conf {c['confidence']} prior {c['prior']}"
                                         for c in tempo["octaves"]))
+        if tempo["doubled_from"]:
+            print(f"  half-time: {tempo['doubled_from']} BPM had onsets between its beats; using {tempo['bpm']} BPM "
+                  f"(--bpm-hint {tempo['doubled_from']} keeps the slow grid)")
         if not tempo["stable"]:
-            json.dump({"song": a.song, "window": [ws, we], "tempo": tempo, "stable": False}, open(a.out, "w"), indent=1)
+            json.dump({"song": a.song, "window": [ws, we], "tempo": tempo, "stable": False}, open(a.out, "w", encoding="utf-8"), indent=1)
             print(f"no stable tempo: confidence {tempo['confidence']} < {MIN_CONFIDENCE}; nothing mapped ({a.out})")
             sys.exit(1)
-        T, beat0 = tempo["period"], ws + tempo["phase"]
+        parts = tempo_parts(onsets_env, onsets_hs, tempo, ws, we)
+        if len(parts) > 1:
+            tempo.update({k: longest(parts)[k] for k in ("bpm", "period")}, phase=round(longest(parts)["beat0"] - ws, 4))
+        T, beat0 = longest(parts)["period"], longest(parts)["beat0"]
         if we - ws < 10:
             print(f"warning: a {we - ws:.1f} s window fits its tempo on {int((we - ws) / T)} beats and its first beat may "
-                  f"not be the song's; map the song once and pass --grid-from (DemoIdent 3.4 s: 140.018 -> 139.655 BPM)")
+                  f"not be the song's; map the song once and pass --grid-from (measured on a 3.4 s window: 140.018 -> 139.655 BPM)")
+
+    if len(parts) > 1:
+        print(f"{len(parts)} tempo sections, each mapped on its own grid:")
+        print("\n".join(f"  song {s['start']:.2f}-{s['end']:.2f} s: {s['bpm']:g} BPM, {s['speed']:g}x speed" for s in parts))
 
     # Stems (window-aligned mono), or proxies from the mix. With --grid-from and no stem option, the grid map's
     # stems are reused when they cover this window (a Demucs run on a 3 s window is worse and slower).
@@ -581,67 +682,86 @@ def main():
                               "mel = harmonic; sections omitted"}
         print("stems: none (proxies from the mix; use --stems or --separate for sections)")
 
-    # Beat grid and downbeat.
-    nb = int(np.floor((we - beat0) / T)) + 1
-    beats_song = beat0 + np.arange(nb) * T
-    beats_song = beats_song[beats_song < we]
-    if grid:
-        # the window's first beat that is a downbeat of the grid map
-        k0 = int(round((beats_song[0] - grid["downbeat"]) / T))
-        down = {"beat": (-k0) % bpb, "source": f"--grid-from {a.grid_from} (downbeat at song {grid['downbeat']:.3f} s)",
-                "lowband_by_phase": None, "unanimous": True}
-    else:
-        down = pick_downbeat(stem_y, beats_song, bpb, T, ws)
-    guess = down["beat"]
-    if a.downbeat is not None:
-        down.update(beat=a.downbeat % bpb, source="--downbeat")
-    dphase = down["beat"]
-    downbeats = beats_song[dphase::bpb]
-    print(f"downbeat: beat {dphase} ({down['source']})" + (f"; votes by phase {down['votes']}" if down.get("votes") else ""))
-    if guess != dphase:
-        print(f"  note: the automatic guess was beat {guess}")
-    elif not down.get("unanimous"):
-        print("  note: the downbeat cues do not all agree")
-        print("\n".join(downbeat_report(down, bpb)))
+    # Beat grid and downbeat, for each tempo section.
+    counted = 0
+    for i, s in enumerate(parts):
+        beats = s["beat0"] + np.arange(int(np.floor((s["end"] - s["beat0"]) / s["period"])) + 1) * s["period"]
+        beats = beats[beats < s["end"]]
+        if i + 1 < len(parts):      # two grids can put a beat each side of their border: the new part's opens it
+            beats = beats[beats < parts[i + 1]["beat0"] - 0.5 * s["period"]]
+        if grid:      # the part's first beat that is a downbeat of the grid map
+            down = {"beat": (-int(round((beats[0] - s["downbeat"]) / s["period"]))) % bpb, "lowband_by_phase": None, "unanimous": True,
+                    "source": f"--grid-from {a.grid_from} (downbeat at song {s['downbeat']:.3f} s)"}
+        else:
+            down = pick_downbeat(stem_y, beats, bpb, s["period"], ws)
+        guess = down["beat"]
+        if a.downbeat is not None and counted <= a.downbeat < counted + len(beats):
+            down.update(beat=(a.downbeat - counted) % bpb, source="--downbeat")
+        counted += len(beats)
+        s.update(beats=beats, down=down, downbeats=beats[down["beat"]::bpb])
+        s["downbeat"] = float(s["beat0"] + down["beat"] * s["period"])
+        where = f"song {s['start']:.2f} s: " if len(parts) > 1 else ""
+        print(f"downbeat: {where}beat {down['beat']} ({down['source']})" + (f"; votes by phase {down['votes']}" if down.get("votes") else ""))
+        if guess != down["beat"]:
+            print(f"  note: the automatic guess was beat {guess}")
+        elif not down.get("unanimous"):
+            print("  note: the downbeat cues do not all agree")
+            print("\n".join(downbeat_report(down, bpb)))
+    down = longest(parts)["down"]
     bar_len = bpb * T
-    bar_no = (lambda d: int(round((d - grid["downbeat"]) / bar_len)) + 1) if grid else None
+
+    def bar_no(d):
+        near = min(grid["barMap"], key=lambda b: abs(b["start"] - d), default=None)
+        if len(grid["parts"]) > 1 and near and abs(near["start"] - d) < T / 2:
+            return near["n"]
+        return int(round((d - grid["downbeat"]) / bar_len)) + 1
 
     # Per-bar RMS, presence, groove, sections. Complete bars, plus the last bar when the window ends inside it
     # (flagged partial; its steps past the window end read '-'). Loudness references (presence, groove, features,
     # bands) come from the --grid-from map when it has them, else from this window's complete bars.
-    full = [d for d in downbeats if d + bar_len <= we + 1e-6]
-    part = [d for d in downbeats if d + bar_len > we + 1e-6 and (we - d) / T >= MIN_PARTIAL_BEATS]
-    mapped = full + part
+    laid = []      # (downbeat, its part, the bar's end), in order
+    for s in parts:
+        length = bpb * s["period"]
+        for d in s["downbeats"]:
+            if d + length <= s["end"] + 1e-6 or (s["end"] - d) / s["period"] >= MIN_PARTIAL_BEATS:
+                laid.append((float(d), s, float(min(d + length, s["end"]))))
+    whole = [(d, s, end) for d, s, end in laid if end - d >= bpb * s["period"] - 1e-6]
+    steady = [d for d, s, _ in whole or laid if s is longest(parts)]
     gref = grid["refs"] if grid and grid["refs"] and grid["refs"].get("proxies") == stems_info["proxies"] else None
     if grid and not gref:
         print("  note: the --grid-from map has no matching loudness references; groove and presence are read "
               "against this window's own loud bars")
     refs = {"proxies": stems_info["proxies"], "source": gref.get("source") if gref else f"window {ws:g}:{we:g}"}
-    fluxes = {v: voice_flux(stem_y[stem], lo, hi, ws, full or mapped, bar_len, gref["groove"][v] if gref else None)
+    fluxes = {v: voice_flux(stem_y[stem], lo, hi, ws, steady, bar_len, gref["groove"][v] if gref else None)
               for v, (stem, lo, hi) in {**VOICES, "mel": ("other", 200, 5000)}.items()}
     refs["groove"] = {v: fluxes[v][2] for v in fluxes}
     rms = {k: [] for k in ("mix",) + STEMS}
-    for d in mapped:
-        i0, i1 = max(0, int((d - ws) * SR)), min(len(mix), int((d - ws + bar_len) * SR))
+    for d, _, end in laid:
+        i0, i1 = max(0, int((d - ws) * SR)), min(len(mix), int((end - ws) * SR))
         rms["mix"].append(db(np.sqrt(np.mean(mix[i0:i1] ** 2))))
         for s in STEMS:
             rms[s].append(db(np.sqrt(np.mean(stem_y[s][i0:i1] ** 2))))
-    nfull = len(full) or len(mapped)
+    loud = [i for i, bar in enumerate(laid) if bar in (whole or laid)]
     if gref:
         refs["rms_db"] = gref["rms_db"]
     else:
-        refs["rms_db"] = {k: round(float(np.percentile(rms[k][:nfull], 95)), 2) if mapped else 0.0 for k in rms}
-    rows, hits = groove(fluxes, T, mapped, bpb, we)
+        refs["rms_db"] = {k: round(float(np.percentile([rms[k][i] for i in loud], 95)), 2) if laid else 0.0 for k in rms}
+    rows, hits = {v: [] for v in VOICES}, {v: [] for v in VOICES}
+    for s in parts:
+        for into, found in zip((rows, hits), groove(fluxes, s["period"], [d for d, own, _ in laid if own is s], bpb, s["end"])):
+            for v in VOICES:
+                into[v] += found[v]
     bars = []
-    for i, d in enumerate(mapped):
-        present = [s for s in STEMS if not stems_info["proxies"]
-                   and rms[s][i] >= max(refs["rms_db"][s] - PRESENT_REL_DB, refs["rms_db"]["mix"] - PRESENT_MIX_DB)]
-        b = {"n": bar_no(d) if bar_no else i + 1, "start": round(float(d), 4), "end": round(float(min(d + bar_len, we)), 4),
+    for i, (d, s, end) in enumerate(laid):
+        present = [k for k in STEMS if not stems_info["proxies"]
+                   and rms[k][i] >= max(refs["rms_db"][k] - PRESENT_REL_DB, refs["rms_db"]["mix"] - PRESENT_MIX_DB)]
+        b = {"n": bar_no(d) if grid else i + 1, "start": round(float(d), 4), "end": round(end, 4),
              "T": round(float(d + off), 4), "rms_db": {k: round(rms[k][i], 1) for k in rms},
              "present": present, "groove": {v: rows[v][i] for v in VOICES}}
-        if d in part:
-            b.update(partial=True, beats=round(float((we - d) / T), 2))
-            print(f"  bar {b['n']} is partial: {b['beats']} of {bpb} beats before the window end (song {we:g} s)")
+        if end - d < bpb * s["period"] - 1e-6:
+            b.update(partial=True, beats=round((end - d) / s["period"], 2))
+            print(f"  bar {b['n']} is partial: {b['beats']} of {bpb} beats before "
+                  + (f"the window end (song {we:g} s)" if s is parts[-1] else f"the tempo changes (song {end:.2f} s)"))
         bars.append(b)
     sections = [] if stems_info["proxies"] else sections_from(bars)
     for s in sections:
@@ -678,18 +798,44 @@ def main():
     peaks = [[round(float(mix[i:j].min()), 3), round(float(mix[i:j].max()), 3)] for i, j in zip(cuts[:-1], cuts[1:])]
 
     # The grid continues past the window to the end of the edit (an echo tail or a lockup still sits on it).
-    ks = [k for k in range(int((dur - off - beat0) / T) + 1) if 0 <= beat0 + k * T + off <= dur]
-    beats_edit = [round(float(beat0 + k * T + off), 4) for k in ks]
+    beats_edit, bars_edit = [], []
+    for s in parts:
+        times = s["beats"] if s is not parts[-1] else s["beat0"] + np.arange(max(0, int((dur - off - s["beat0"]) / s["period"]) + 1)) * s["period"]
+        for k, bt in enumerate(times):
+            if 0 <= bt + off <= dur:
+                beats_edit.append(round(float(bt + off), 4))
+                if (k - s["down"]["beat"]) % bpb == 0:
+                    bars_edit.append(beats_edit[-1])
+    listed = [{**{k: s[k] for k in ("bpm", "period", "speed")}, **{k: round(float(s[k] + off), 4) for k in ("start", "end", "beat0", "downbeat")}}
+              for s in parts]
     res = {"tool": "track_map", "song": a.song, "window": [ws, we], "fps": fps, "preroll": off, "offset": off,
            "songStop": we, "duration": dur, "bpm": tempo["bpm"], "period": T, "beat0": round(beat0 + off, 4),
            "beatsPerBar": bpb, "downbeat": down, "beatOrigin": round(grid["beat0"] if grid else beat0, 4),
-           "bars": [b for k, b in zip(ks, beats_edit) if (k - dphase) % bpb == 0],
-           "beats": beats_edit, "tempo": tempo, "stems": stems_info, "features": feats,
+           "bars": bars_edit, "beats": beats_edit, "tempoSections": listed, "tempo": tempo, "stems": stems_info, "features": feats,
            "bands": (bands * 99).astype(int).tolist(), "events": ev,
            "wave": {"start": round(ws + off, 4), "dur": round(we - ws, 4), "peaks": peaks},
            "barMap": bars, "sections": sections, "words": words, "refs": refs,
            "wordsNote": "ASR word times on the vocal stem: timing anchors only, never on-screen lyrics" if words else None}
-    json.dump(res, open(a.out, "w"), separators=(",", ":"))
+    if a.onsets:
+        o0, o1 = parse_window(a.onsets, song_dur)
+        part = stem_y["vocals"][max(0, int((o0 - ws) * SR)):max(0, int((o1 - ws) * SR))]
+        found = librosa.onset.onset_detect(y=part, sr=SR, hop_length=HOP, units="time") if len(part) else []
+        w = int(0.04 * SR)      # a syllable starts where the level rises; a note's end changes the spectrum too
+        level = lambda i, j: float(np.sqrt(np.mean(part[max(0, i):j] ** 2))) if j > max(0, i) else 0.0
+        found = [t for t in found if level(int(t * SR), int(t * SR) + w) > 1.2 * level(int(t * SR) - w, int(t * SR))]
+        res["onsets"] = [round(float(max(o0, ws) + t + off), 3) for t in found]
+        print(f"{len(found)} vocal onsets in song {o0:g}-{o1:g} s, edit time: " + ", ".join(f"{t:.3f}" for t in res["onsets"]))
+    if a.drift:
+        env, hs = (onsets_env, onsets_hs) if not grid else fit_tempo(mix, tempo["bpm"])[1:]
+        found = [(s, grid_kit.drift(env[int((s["start"] - ws) / hs):int((s["end"] - ws) / hs)], hs, s["period"], s["beat0"] - s["start"])) for s in parts]
+        res["drift"] = {"window_s": found[0][1]["window_s"], "spread_ms": max(d["spread_ms"] for _, d in found),
+                        "windows": [{**w, "start": round(w["start"] + s["start"] - ws, 1)} for s, d in found for w in d["windows"]]}
+        print_drift(res["drift"])
+    if a.hits:
+        h = weighted_hits(res, fluxes, off)
+        json.dump(h, open(a.hits, "w", encoding="utf-8"), indent=1)
+        print(f"wrote {a.hits}: {len(h['hits'])} weighted hits")
+    json.dump(res, open(a.out, "w", encoding="utf-8"), separators=(",", ":"))
     print(f"wrote {a.out}: {len(beats_edit)} beats, {len(res['bars'])} bars, {nF} frames at {fps:g} fps, "
           + ", ".join(f"{k} {len(v)}" for k, v in ev.items() if k != "grid"))
     if a.md:
@@ -706,6 +852,9 @@ def write_md(path, r, off):
          f"the waveform's peaks[0] plays at T {r['wave']['start']:.3f} (`wave.start`).",
          f"- Tempo: {t['bpm']} BPM (period {t['period']} s), first beat song {r['beat0'] - off:.3f} s (T {r['beat0']:.3f})"
          + (f"; from {t['source']}, not refitted" if t.get("source") else "") + (f"; {fit}" if fit else "") + ".",
+         *([f"- Tempo sections, each on its own grid: " + "; ".join(
+             f"song {s['start'] - off:.2f}-{s['end'] - off:.2f} s at {s['bpm']:g} BPM ({s['speed']:g}x)" for s in r["tempoSections"]) + "."]
+           if len(r["tempoSections"]) > 1 else []),
          "- Octaves searched: " + "; ".join(f"{c['bpm']} BPM (score {c['score']}, prior {c['prior']})"
                                            for c in t.get("octaves", [])) + "." if t.get("octaves") else None,
          f"- Bars: {r['beatsPerBar']} beats; downbeat = beat {d['beat']} ({d['source']})"
@@ -740,7 +889,7 @@ def write_md(path, r, off):
         L += ["", "## Lyric anchors", "", "ASR on the vocal stem: use for timing only, never as on-screen lyrics.", ""]
         L += [f"- song {w['s']:.2f} s (beat {(w['s'] - r['beatOrigin']) / r['period']:.2f}, T {w['s'] + off:.2f}): {w['w']}"
               for w in r["words"]]
-    open(path, "w").write("\n".join(L) + "\n")
+    open(path, "w", encoding="utf-8").write("\n".join(L) + "\n")
 
 
 if __name__ == "__main__":

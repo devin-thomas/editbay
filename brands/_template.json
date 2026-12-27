@@ -8,17 +8,28 @@
     "surface": "#111111",
     "text": "#ffffff",
     "text_muted": "#aaaaaa",
+    "line": "#333333",
     "accent": "#3366ff",
     "accent_2": null,
     "success": null,
-    "danger": null
+    "danger": null,
+    "effects": []
+  },
+  "background": {"style": "flat", "color": "#000000"},
+  "creator": {
+    "on_screen_name": "",
+    "pronouns": "",
+    "never_use_names": [],
+    "portraits": [],
+    "music_dirs": []
   },
   "fonts": {
     "display": {"family": "", "weights": [], "source": "google-fonts | local file | npm package"},
     "body": {"family": "", "weights": []},
-    "mono": {"family": "", "weights": [], "use": "code and machine labels only"}
+    "mono": {"family": "", "weights": [], "use": "code only"}
   },
-  "type_scale_px_1080p": {"hero": 120, "headline": 72, "body": 44, "label": 28, "min_phone_readable": 36},
+  "type_scale_px_1080p": {"hero": 120, "headline": 72, "body": 44, "label": 28, "min_phone_readable": 36, "min_phone_readable_9x16": 36},
+  "type_scale_px_1920x1080": {"min_readable": 36},
   "shape": {"radius_px": [8, 12], "stroke_px": 2, "grid_px": null},
   "motion": {
     "eases": {"enter": "cubic-bezier(.2,.8,.2,1)", "exit": "cubic-bezier(.4,0,1,1)"},
@@ -29,8 +40,16 @@
     "allowed": ["kinetic type", "glass or solid cards behind text over footage"],
     "forbidden": []
   },
-  "logo": {"files": [], "clear_space": "", "never": []},
-  "audio": {"lufs_explainer": -16, "lufs_reel": -14, "true_peak": -1.0, "music_policy": ""},
-  "voice": {"tone": "", "never_say": []},
-  "notes": ""
+  "logo": {
+    "files": [],
+    "clear_space": "",
+    "never": [],
+    "bug": {"file": "", "corner": "bottom-right", "size_px": 72}
+  },
+  "end_card": {"9x16": "", "16x9": "", "seconds": 2.5},
+  "audio": {"music_policy": ""},
+  "voice": {"tone": "", "never_say": [], "disclosure": "", "disclosure_on_screen": false},
+  "thumbnail": {"font": "", "background": "", "crop": "", "portraits": []},
+  "looks": {},
+  "notes": "palette.effects: colours taken from the footage for effects; text_check accepts them beside the palette. creator: what the person is called on screen, their pronouns, names that must never appear, and the only portraits to use. looks: named sets of styles, {\"name\": {\"css\": \"path from the folder above this one\"}}. Paths are relative to this file."
 }

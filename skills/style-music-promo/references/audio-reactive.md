@@ -32,16 +32,16 @@ groove string; the tool now finds all eight and lands within 2.4 ms of the hand-
   closed form), so the 3D stage moves with the list on the phone.
 - **Spectrum ring**: 72 bars mirrored over 32 bands; height = 0.12 + 2.6·(band/99)^2.2·(0.6 + 0.8·mix); bloom 0.55 +
   0.5·kick + 0.25·clap. Use it for the flurry (densest frame), not throughout. Without Three.js: kit `ring.js` (2D
-  canvas, same formula in units of radius/4.6; the DemoIdent ident ran it at gain 0.42 around the mark for the hit bar).
+  canvas, same formula in units of radius/4.6; one ident ran it at gain 0.42 around the mark for the hit bar).
 - **The logo hit's light**: an accent radial bloom centred on the mark, 2.2x its diameter, `mix-blend-mode: screen`,
-  opacity 0.3 held 2 frames then to 0 in 0.25 s (`K.bloom`). On the DemoIdent ident it lifts the mark's luma 73 → 105
+  opacity 0.3 held 2 frames then to 0 in 0.25 s (`K.bloom`). On that ident it lifts the mark's luma 73 → 105
   and leaves the corners at 3; the draft's full-frame white overlay at 0.5 took the corners to 123.
 - **Waveform (SoundCloud bars)**: 4 px bars, 2 px gaps, 8 s across the frame (240 px/s at 1920), playhead at centre;
   played part in the accent with a vertical gradient, unplayed #39404a, 28 % reflection below, edges faded over 260 px.
   Before the song starts the upcoming waveform waits to the right, still.
 - **Glow**: backdrop glow opacity 0.3 + 0.8·mel in the quiet intro; 0.25 + 0.6·bass in the hook.
 - **After-stop pulses**: glow peaks at the stop, then keeps the grid's rhythm through the silence, falling about
-  0.62x per pulse back to rest (with an artist-approved echo, key them to `echo_tail --json` `hits`).
+  0.62x per pulse back to rest (with an artist-approved echo, key them to `echo_tail --echo --json` `hits`).
 - **3D plates in Blender**: key the backdrop emission every 2 frames from `mel` and `vox`; sweep lights on bar
   downbeats and on a vocal accent ("Yeah").
 

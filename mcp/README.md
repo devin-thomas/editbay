@@ -8,7 +8,7 @@ The MCP is read-only and unauthenticated. It serves documentation and the Python
 
 ## Build and verify
 
-Use Node 24+, Python 3.10+, and Git. Start from a clean standalone public checkout with a committed `PUBLIC_RELEASE.json` and explicit `public-documents.json`.
+Use Node 24+, Python 3.10+, and Git. Start from a clean standalone public checkout. Every committed skill, reference, guide in `docs/` and Python tool is served.
 
 ```bash
 npm ci

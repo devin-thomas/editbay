@@ -1,16 +1,38 @@
 {
-  "$comment": "Example only. Replace placeholder paths and explicitly configure each engine. Keep credentials in local environment variables.",
+  "$comment": "Copy to ~/.config/editbay/config.json (user) or <project>/editbay.json (project). No secrets here: name the variables, keep values in your env file.",
   "gpu_host": {
     "ssh": "gpu-box",
     "shell": "pwsh",
     "work_root": "C:/work/editbay",
     "python": "C:/work/editbay/.venv/Scripts/python.exe",
-    "notes": "Placeholder SSH alias and paths. Configure a host explicitly before any remote run."
+    "notes": "PowerShell over ssh: end remote commands with '; [Environment]::Exit(0)' or the session can hang on exit. Start heavy jobs at AboveNormal priority: Windows runs ssh-started processes in efficiency mode (x264 4.8x slower at Normal)."
   },
   "render_host": "local",
+  "render_hosts": {
+    "local": {
+      "tmp": "/path/on/a/big/disk"
+    },
+    "studio": {
+      "ssh": "studio",
+      "work_root": "~/editbay-renders",
+      "python": "python3",
+      "path": [
+        "/opt/homebrew/bin"
+      ],
+      "nice": 10
+    }
+  },
+  "ffmpeg": {
+    "$comment": "tools/ffpin.py: every tool, and HyperFrames through hf.py, runs this binary (ffprobe from the same folder), whatever a shell's PATH says. A plain string path works too. min_version is the floor (default 9.0: 6.0.1's AAC overshot the true-peak ceiling); lower it only after measuring your build.",
+    "bin": "/opt/homebrew/bin/ffmpeg",
+    "min_version": "9.0"
+  },
   "downloads": {
     "host": "gpu-box",
-    "yt_dlp_args": []
+    "yt_dlp_args": [
+      "--cookies-from-browser",
+      "firefox"
+    ]
   },
   "credentials": {
     "env_file": "~/.config/editbay/.env",
@@ -24,75 +46,160 @@
   },
   "tts": {
     "default_voice": "stock",
+    "store": "~/.config/editbay/voices",
     "voices": {
-      "creator-clone": {
-        "engine": "remote",
-        "host": "gpu-box",
-        "shell": "pwsh",
-        "runner_python": "C:/Python312/python.exe",
-        "work_dir": "C:/work/editbay/tts",
+      "stock": {
+        "engine": "hyperframes",
+        "voice": "af_heart"
+      },
+      "creator-voice": {
+        "engine": "local",
         "worker": {
-          "python": "C:/tts/envs/qwen3-tts/Scripts/python.exe",
-          "script": "C:/tts/clone_worker.py",
+          "python": "~/.config/editbay/voice-env/bin/python",
           "args": [
             "--ckpt-dir",
-            "C:/tts/hf-home/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/<revision>",
+            "~/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/<revision>",
             "--profile",
-            "C:/tts/voices/creator-v1/profile.json"
+            "~/.config/editbay/voices/creator-voice/profile.json",
+            "--device",
+            "auto"
           ],
           "env": {
-            "HF_HOME": "C:/tts/hf-home",
-            "HF_HUB_OFFLINE": "1",
-            "PYTHONIOENCODING": "utf-8"
+            "HF_HUB_OFFLINE": "1"
           }
         },
-        "lock": "C:/tts/runs/.gpu.lock",
+        "lock": "~/.config/editbay/gpu.lock",
         "language": "English",
-        "disclosure": "Narrated with a voice model trained on the creator's own voice.",
-        "consent": "who agreed, where, and for which projects"
-      },
-      "stock": {
-        "engine": "qwen3-worker",
-        "python": "~/tts/envs/qwen3-tts/bin/python",
-        "worker": "~/tts/worker.py",
-        "ckpt": "~/tts/hf-home/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-CustomVoice/snapshots/<revision>",
-        "device": "mps",
-        "voice": "aiden"
+        "limits": {
+          "min_wpm": 120,
+          "max_wpm": 200,
+          "target_wpm": 150
+        },
+        "disclosure": {
+          "default": {
+            "text": "Narrated with a voice model trained on the creator's own voice.",
+            "placement": "description"
+          },
+          "youtube": {
+            "placement": "none"
+          }
+        }
       }
     }
   },
   "brand_default": "neutral",
+  "privacy_patterns": "~/.config/editbay/privacy.txt",
+  "video_generation": "request",
   "brand_dirs": [
     "~/.config/editbay/brands",
     "<plugin>/brands"
   ],
   "delivery_profiles": {
+    "$comment": "deliver.py measures every video against its profile and corrects loudness, true peak, frame rate, a smaller frame of the same shape and file size (max_mb). safe_zone is the fraction of each edge the platform's buttons and captions cover. --profile variant=name picks one per file. rail: from its top down, the buttons cover this larger share of the right edge.",
     "youtube": {
-      "size": "1920x1080",
+      "width": 1920,
+      "height": 1080,
       "fps": 60,
-      "lufs": -14,
-      "true_peak": -1.0,
-      "master": "3840x2160@60 optional"
+      "target_lufs": -14,
+      "true_peak": -1.0
     },
     "explainer": {
-      "size": "1920x1080",
+      "width": 1920,
+      "height": 1080,
       "fps": 60,
-      "lufs": -16,
-      "true_peak": -1.0,
-      "master": "3840x2160@60"
+      "target_lufs": -16,
+      "true_peak": -1.0
     },
     "shorts": {
-      "size": "1080x1920",
+      "width": 1080,
+      "height": 1920,
       "fps": 60,
-      "lufs": -14,
+      "target_lufs": -14,
       "true_peak": -1.0,
-      "max_seconds": 60
+      "max_seconds": 180,
+      "safe_zone": {
+        "top": 0.15,
+        "bottom": 0.35,
+        "left": 0.111,
+        "right": 0.178,
+        "rail": {
+          "top": 0.4375,
+          "right": 0.259
+        }
+      }
     },
     "reel": {
-      "size": "1920x1080",
+      "width": 1920,
+      "height": 1080,
       "fps": 60,
-      "lufs": -14,
+      "target_lufs": -14,
+      "true_peak": -1.0
+    },
+    "music-video": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 24,
+      "target_lufs": -14,
       "true_peak": -1.0
     }
-  }
+  },
+  "platforms": {
+    "$comment": "Per-platform copy limits and disclosure for deliver.py --platform / --copy; keys here override the built-in ones. disclosure: \"caption\" puts the run's --disclosure line in that platform's text, a string puts that exact line, \"\" leaves it to the platform's own upload setting. The line for a cloned voice comes from tts.voices.NAME.disclosure. A disclosure goes on screen only when the brief asks for it.",
+    "youtube": {
+      "title_max": 100,
+      "text_max": 5000,
+      "disclosure": ""
+    },
+    "youtube-shorts": {
+      "title_max": 100,
+      "text_max": 5000,
+      "max_seconds": 180,
+      "claim_warning_over_seconds": 60
+    },
+    "tiktok": {
+      "text_max": 2200,
+      "disclosure": "caption"
+    },
+    "x": {
+      "text_max": 280,
+      "url_length": 23,
+      "disclosure": ""
+    }
+  },
+  "delivery": {
+    "$comment": "tools/share.py. type: folder (path), rclone (remote) or taildrop (device). max_mb makes a preview copy that fits; variants limits what a destination receives (masters to the archive only); number keeps one flat folder of NN_name files; link prints the rclone link. notify receives what arrived on stdin.",
+    "destinations": {
+      "phone": {
+        "type": "taildrop",
+        "device": "my-phone",
+        "max_mb": 500,
+        "variants": [
+          "review",
+          "vertical"
+        ]
+      },
+      "archive": {
+        "type": "rclone",
+        "remote": "drive:editbay",
+        "number": true,
+        "link": true
+      },
+      "desk": {
+        "type": "folder",
+        "path": "~/editbay-share",
+        "max_mb": 30
+      }
+    },
+    "notify": [
+      "python",
+      "~/bin/send_message.py"
+    ]
+  },
+  "logo_dirs": [
+    "~/brand-library/ai-tools",
+    "~/brand-library/my-brands"
+  ],
+  "checkouts": [
+    "~/src/editbay"
+  ]
 }

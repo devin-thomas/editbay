@@ -1,93 +1,114 @@
 ---
 name: voiceover
-description: Script to narration you can time against, in the creator's own cloned voice when configured. Writes the spoken layer, generates one sentence per TTS call with one seed per beat (a cloned voice on the GPU host, a local Qwen3-TTS worker, macOS say for drafts, or HyperFrames Kokoro), joins sentences with fixed gaps, checks every sentence against the script with ASR, re-rolls failures, and hands word timings to the beat sheet. Use when a video needs a voiceover, narration, or TTS, when a faceless explainer needs a voice, or when rehearsing a script's timing.
+description: Script to narration you can time against, in the creator's own cloned voice when configured. Keeps one written script and derives the spoken line, generates one sentence per TTS request with one seed per beat, keeps every take, checks each sentence's words, pace and sound against the script, picks the best take, and hands written words with their heard times to captions and the beat sheet. Runs on this machine's GPU, on another machine over ssh, or with a free draft voice. Use when a video needs a voiceover, narration, or TTS, when a faceless explainer needs a voice, or when someone wants to rehearse a script's timing. To make a cloned voice first, use voice-clone.
 ---
 
 # Voiceover
 
 Pace is set when the voice is generated, never by stretching audio afterwards. Cloned voices read fast in one shot
 (171-215 wpm measured); one request per sentence with one seed per beat, joined with 0.4 s, reads about 144 wpm.
-It also keeps failures small: a garbled sentence is re-rolled alone, and the rest stays byte-identical.
+It also keeps failures small: a garbled sentence is said again alone, and the rest stays byte-identical.
 
 Paths: `$EB` is the editbay root, the folder holding `skills/` and `tools/` (`../..` from this skill's folder). Tools run as `uv run $EB/tools/<tool>.py`.
-TTS engines and their paths come from `~/.config/editbay/config.json` (`tts`).
+Voices are entries under `tts.voices` in `~/.config/editbay/config.json` or the project's `editbay.json`.
 
-## 1. Write the spoken layer
+## 1. Write the script
 
-Keep what is said separate from what is shown: cue blocks (`~~~cue ... ~~~`), notes (`>`), headings, table metadata,
-and lines beginning `On-screen:`, `Pronunciation:`, or `Metadata:` are skipped by the generator and copied to
-`narration/script-metadata.md`. One paragraph per beat, tagged `[B01]`. Write numbers, times, and symbols the way they
-are said ("five point five", "three P M"), spell out acronyms the voice would mangle, and keep sentences under about
-25 words. Pronunciation notes belong in `transcript/glossary.json` or a skipped metadata block, never as plain text in a
-spoken paragraph. When a glossary is supplied, validate every term before starting TTS: it must include non-empty
-`canonical`, `variants`, and `why` fields, even when the canonical form is the only accepted spelling. Voice and tone rules come from the brand profile
-(`voice`). Guide: [references/script-craft.md](references/script-craft.md).
+Write it the way it reads on screen: "$3.2 billion", "1991", "C++", "50%". The tool derives the line the voice reads, and
+captions keep yours. One paragraph per beat, tagged `[B01]`, in sentences under about 25 words. Cues go in brackets
+(`[VISUAL: ...]`, `[SFX: ...]`, across lines too), `~~~cue ... ~~~` blocks, notes (`>`), headings, or lines beginning
+`On-screen:`, `Pronunciation:` or `Metadata:`; they are filed in `narration/script-metadata.md`.
 
-**Done when:** every paragraph carries a beat tag and reads aloud cleanly at 140-160 words per minute (count it).
+A name the voice gets wrong is a term in `transcript/glossary.json` with a `spoken` reading:
+`{"canonical": "Kemeny", "spoken": "KEM uh nee", "variants": ["Kemeni"], "why": "name"}`. Let the speaker confirm the
+readings once. Voice and tone come from the brand profile (`voice`). Guide: [references/script-craft.md](references/script-craft.md).
+
+```bash
+uv run $EB/tools/voiceover.py script.md --out narration --glossary transcript/glossary.json --dry-run
+```
+
+The dry run needs no voice yet.
+
+**Done when:** the dry run prints every spoken line as the voice should say it, and only those lines.
 
 ## 2. Choose the voice
 
-The config's `tts.default_voice` names the voice; `tts.voices.<name>` says how it runs. Read the configured voice ID
-and pass that exact ID; never infer a voice from an example name. A creator's cloned voice runs
-on the GPU host through its own worker (`engine: remote`) and carries a `consent` note and a `disclosure` line: use it
-when the creator asked for it (record where and when in `HUMAN_QUEUE.md`), and put the disclosure in the video's
-description or end card. A stock voice needs neither. Drafts can use `--engine say` to rehearse timing for free.
+`--voice-config NAME` picks a voice; without it, the config's `tts.default_voice`. A creator's cloned voice comes from
+`voice-clone`, and its profile holds whose voice it is, who approved it, when, and for which projects.
+`voice_profile.py check NAME` proves the whole chain before the job. For draft timing, `--engine hyperframes` speaks with
+Kokoro on any machine: its first run installs it into `~/.config/editbay/draft-voice-env` and downloads the 340 MB model.
+`--engine say` uses the voices of macOS.
 
-**Done when:** the voice is chosen, and for a clone the consent line and the disclosure placement are written down.
+Disclosure is per platform, text and place (`none`, `description` or `screen`), in the voice's config entry; the default is
+one line in the description. narration.json carries it to delivery.
+
+**Done when:** `voice_profile.py check NAME` exits 0, or the timing draft uses `--engine`.
 
 ## 3. Generate
 
 ```bash
-uv run $EB/tools/voiceover.py script.md --out narration/ --engine remote --voice-config creator-clone \
-  --story-slug STORY_SLUG --producer-callsign PRODUCER_CALLSIGN   # cloned voice; isolated gpu-workstation namespace
-uv run $EB/tools/voiceover.py script.md --out narration/ --engine qwen3-worker --voice aiden \
-  --python "$TTS_PY" --worker "$TTS_WORKER" --ckpt "$TTS_CKPT" --device mps                    # local stock voice
+uv run $EB/tools/voiceover.py script.md --out narration --voice-config NAME --glossary transcript/glossary.json
 ```
 
-The remote engine sends only the sentences that need generating to `tools/tts_worker_runner.py` on the host, which
-takes that machine's GPU lock (shared with other narration pipelines there), keeps the model loaded for the batch,
-and returns the WAVs in one transfer. Its remote directory is `STORY_SLUG--PRODUCER_CALLSIGN`, never a generic
-`narration/` basename; use `--dry-run` to print the namespace before taking the GPU lock. `narration/narration.json`
-records each sentence's text, seed, and position; re-runs reuse unchanged sentences within that isolated namespace.
-When other jobs hold the GPU lock, the runner queues (up to 45 min, printing "GPU busy ... waiting"), so start remote TTS
-in the background and poll its log. Inspect the full owner command before diagnosing a busy lock; never stop the owner
-or retry indefinitely. Record the lock evidence, and use a timing fallback only when it is explicitly labelled and never
-delivered. Never substitute another voice for a cloned one: if the lock times out, rerun or escalate, keeping the
-cloned-voice delivery risk explicit.
+The voice's entry says where it runs: `local` on this machine, `remote` over ssh. Either way the runner takes that
+machine's GPU lock, loads the model once, and says only what changed: a take is reused when its words, voice, reference,
+model, settings and seed all match. A remote job works in a folder named `STORY--PRODUCER` (`--story-slug`,
+`--producer-callsign`), so two narrations on one host stay apart.
 
-**Done when:** `narration.wav` and `narration.json` exist and the overall pace is 140-165 wpm (the tool prints it;
-short sentences read faster, so judge pace on the real script, not a fragment).
+While another job holds the GPU, the runner waits in line for up to 45 minutes and prints who holds it. Run it in the
+background and carry on with the edit: narrate the same script into another folder with a draft engine for timing, and
+swap in the cloned takes when they land. If the wait runs out, the same command rejoins the line with every finished
+sentence kept.
 
-## 4. Check every sentence
+**Done when:** `narration/narration.wav` and `narration/narration.json` exist.
 
-Transcribe `narration.wav` once (transcript-reconcile step 2; turbo is enough), then:
+## 4. Check and select
+
+Transcribe `narration.wav` once, after the TTS job so they do not share the GPU (transcript-reconcile step 2; turbo is
+enough), then:
 
 ```bash
-uv run $EB/tools/voiceover_check.py narration/narration.json t.turbo.json --glossary transcript/glossary.json
+uv run $EB/tools/voiceover_check.py narration/narration.json transcript/t.turbo.json --glossary transcript/glossary.json
+uv run $EB/tools/voice_takes.py select narration
 ```
 
-The check aligns the heard words to the script by sequence (Whisper stamps sentence starts 0.2-0.3 s early, so time
-windows would drop first words). A failing sentence prints what was heard and a ready `--redo` list. Re-run step 3
-with `--redo N,M` (new seed for those sentences only), re-check, and stop after two re-rolls of the same sentence:
-rewrite it (shorter, different words). A beat still too fast after four seeds is a script problem. TTS failures
-sound fluent; only the check catches them.
+The check compares what was heard with what should have been said, both in one normal form. One real word difference
+fails a sentence: a dropped "never", "and" for "in". Spelling differences pass and are printed. It also flags pace
+(120-200 wpm while speaking), clipping, gaps, cut-off ends, and sentences that stand out in level or pitch.
 
-**Done when:** every sentence passes, with the number of re-rolls noted in `narration/NOTES.md`.
+A failing sentence prints a ready `--redo` list. Each redo adds a take beside the earlier ones; transcribe and check
+again. When the same words fail twice, the check prints the recogniser's own text: a spelling goes in the glossary's
+variants, a wrong sound gets a `spoken` reading. After two re-rolls the sentence is the problem, and the third take
+prints its history with two rewrites to try.
+
+`select` compares the checked takes and joins the best one of each sentence. Its table is the narration's result.
+
+**Done when:** `voice_takes.py select narration` exits 0: every sentence has a take with 0 wrong words, a pace inside the
+limits and no signal fault. The whole narration reads at 140-165 wpm.
 
 ## 5. Hand off timings
 
-Reconcile the narration transcript with the script as the third source
-(`reconcile.py --primary t.v3.json --secondary t.turbo.json --script script.md --out narration/words`): the result's
-`words.words.json` is what beat-sheet anchors to and what captions display.
+`voiceover_check.py` writes `narration/words.words.json` when every sentence passes: the script's written words with the
+times they were heard. beat-sheet anchors to it and captions display it, so "40 times" is spoken "forty times" and
+captioned "40 times". When `select` changed a take, transcribe and check once more first.
 
-**Done when:** `narration/words.words.json` exists and its word count matches the script's spoken words.
+**Done when:** `narration/words.words.json` is newer than `narration.wav`.
+
+## 6. Rehearsal, when a person will read it
+
+```bash
+uv run $EB/tools/voiceover.py script.md --out narration --rehearsal cut.mp4
+```
+
+`rehearsal.mp4` is the cut without sound, captioned at the narration's pace (leave the video out for plain captions).
+`CARD.md` holds at most ten short bullets. Send both to the speaker's phone before the take.
+
+**Done when:** the speaker has both files.
 
 ## Checklist
 
-- [ ] Spoken layer written with beat tags; pace counted
-- [ ] Glossary entries validated with `variants`; pronunciation and on-screen metadata are not spoken and are filed separately
-- [ ] Voice chosen; clone consent and disclosure placement recorded when used
-- [ ] One seed per beat; pace 140-165 wpm on the real script
-- [ ] Shared GPU lock evidence recorded; any fallback is timing-only and labelled
-- [ ] Every sentence checked against the script; re-rolls logged
-- [ ] Word timings reconciled against the script and handed to the beat sheet
+- [ ] Dry run read: spoken lines right, cues filed
+- [ ] `voice_profile.py check` exits 0; disclosure set for each platform
+- [ ] `voiceover_check.py` exits 0
+- [ ] `voice_takes.py select` exits 0; whole narration 140-165 wpm
+- [ ] `words.words.json` handed to the beat sheet

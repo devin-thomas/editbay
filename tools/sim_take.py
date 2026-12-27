@@ -7,7 +7,8 @@
 #   "pyobjc-framework-Quartz; sys_platform == 'darwin'",
 # ]
 # ///
-"""iOS Simulator screen recordings (`xcrun simctl io <udid> recordVideo`) synced to the song the app is playing.
+"""Screen takes: iOS Simulator recordings (`xcrun simctl io <udid> recordVideo`) synced to the song the app is
+playing, constant-rate conversion, and a check of any take (simulator, web, desktop, game).
 
 Subcommands:
   sync TAKE.mov --roi x,y,w,h --start A --end B [--thr 1.5] [--json sync.json]
@@ -27,6 +28,17 @@ Subcommands:
   events --clock takes/NAME.clock --events takes/NAME.events --offset S [--json events.json]
       The driver's EVT log in song time (song = wall - recording-start wall - offset); X.start/X.end pairs become
       drags, events at 0,0 (buttons, markers) become marks. x/y stay in points: multiply by the device scale.
+  cfr TAKE --seconds S --out OUT.mp4 [--fps 60] [--crf 16]
+      A constant-fps H.264 copy of exactly S x fps frames: each recorded frame holds until the next, and the last
+      one holds to the end (a simulator writes a frame only when the screen changes).
+  check TAKE [--size WxH] [--seconds S --fps F] [--scene REF.png [--at T]] [--motion A:B] [--max-hold S]
+      Fails on an empty or blank take, the wrong frame size or frame count, a frame at T (default: the middle) that
+      does not look like the reference still (wrong scene), a picture frozen longer than --max-hold seconds, and,
+      inside the gesture window A:B, a scroll that stutters (frames standing still between moving ones) or jumps
+      (the whole move in one or two frames). Every fault prints with what to do about it.
+  public-url URL
+      Passes a web address anyone can open; fails localhost, loopback, private, link-local and tailnet addresses
+      and names without a dot, which must never appear in a recording.
 Exit codes: 0 ok, 1 a failed gate (above), 2 cannot run (not macOS for sync, bad ROI or input, ffmpeg error).
 
 Inputs: the driver writes takes/NAME.clock (a "rec <wall> Recording started" line from simctl's stderr) and
@@ -47,7 +59,7 @@ next *existing* frame; both shift content early. So decode on PTS (`-fflags +ign
 constant fps first (a frame holds until the next screen change), then cut by frame index:
 N0 = round((offset + song_start - lead) * fps).
 
-Measured 2026-09-29 on the Demo Artist trailer takes (macOS 27, ffmpeg 9.0.2):
+Measured 2026-09-29 on a music app's trailer takes (macOS 27, ffmpeg 9.0.2):
   sync E2.mov (iPhone) --roi 30,2040,200,55 --start 48.5 --end 55.4: offset 24.217 s, spread 0.006 s, 5 ticks
     (0:25 read mid-animation at +6 ms; the rest 24.215-24.217).
   sync C4.mov (iPad, landscape) --roi 800,1370,120,40 --start 26.8 --end 32.5 --thr 0.3: offset 24.937 s,
@@ -67,9 +79,13 @@ Measured 2026-09-29 on the Demo Artist trailer takes (macOS 27, ffmpeg 9.0.2):
   events E2 --offset 24.217: nowplaying.pause at song 31.197 (the UI test's own clock said 31.216); the icon
     flips 0.116 s after the tap.
 """
-import argparse, json, re, statistics, subprocess, sys
+import argparse, ipaddress, json, os, re, statistics, subprocess, sys
+from urllib.parse import urlsplit
 
 import numpy as np
+
+from ffpin import FFMPEG, FFPROBE
+from output_path import output_path
 
 # m:ss; Vision sometimes reads the colon of a label mid-animation as a bullet or a dot (E2: "0•24").
 CLOCK = re.compile(r"(\d+)[:•·.;](\d\d)")
@@ -93,9 +109,9 @@ def decode_roi(video, roi, start, end):
     """Grayscale ROI frames with their true presentation times (VFR kept: one row per recorded frame)."""
     x, y, w, h = roi
     # ffmpeg's crop silently clamps an ROI that leaves the frame, so check it against the displayed size.
-    probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+    probe = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries",
                             "stream=width,height:stream_side_data=rotation", "-of", "json", video],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     try:
         stream = json.loads(probe.stdout)["streams"][0]
     except (ValueError, KeyError, IndexError):
@@ -106,7 +122,7 @@ def decode_roi(video, roi, start, end):
     if x < 0 or y < 0 or w < 1 or h < 1 or x + w > fw or y + h > fh:
         die(f"ROI {x},{y},{w},{h} is not inside the {fw}x{fh} displayed frame")
     # Gray before crop: a crop on 4:2:0 frames rounds odd sizes and offsets to even (55 rows became 54).
-    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-v", "info", "-ss", str(start), "-to", str(end), "-copyts",
+    cmd = [FFMPEG, "-nostdin", "-hide_banner", "-v", "info", "-ss", str(start), "-to", str(end), "-copyts",
            "-i", video, "-vf", f"format=gray,crop={w}:{h}:{x}:{y},showinfo", "-fps_mode", "passthrough",
            "-f", "rawvideo", "-"]
     p = subprocess.run(cmd, capture_output=True)
@@ -132,7 +148,7 @@ def diffs(frames):
 def upscale2x(frames):
     """Bicubic 2x upscale of gray frames through ffmpeg (small labels OCR far better at 2x)."""
     n, h, w = frames.shape
-    p = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{w}x{h}",
+    p = subprocess.run([FFMPEG, "-nostdin", "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{w}x{h}",
                         "-i", "-", "-vf", "scale=iw*2:ih*2", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
                        input=frames.tobytes(), capture_output=True)
     if p.returncode:
@@ -194,7 +210,7 @@ def sync(a):
     for t in ticks:
         print(f"  video {t['video']:8.3f}  clock {t['text']:>5}  -> offset {t['offset']:.3f}")
     if a.json:
-        with open(a.json, "w") as fh:
+        with open(a.json, "w", encoding="utf-8") as fh:
             json.dump({"video": a.video, "roi": list(a.roi), "window": [a.start, a.end], "offset": round(med, 6),
                        "spread": round(spread, 6), "ticks": ticks}, fh, indent=1)
 
@@ -206,13 +222,13 @@ def align(a):
         die(f"file time 0 (song {a.song_start - a.lead:.3f} s) is {-n0 / a.fps:.3f} s before the recording starts; "
             "use a smaller --lead or a later --song-start")
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", str(a.crf)] + (["-g", "1"] if a.all_intra else [])
-    cmd = ["ffmpeg", "-nostdin", "-y", "-v", "error", "-fflags", "+igndts", "-i", a.video, "-vf",
+    cmd = [FFMPEG, "-nostdin", "-y", "-v", "error", "-fflags", "+igndts", "-i", a.video, "-vf",
            f"fps={a.fps:g},trim=start_frame={n0}:end_frame={n0 + count},setpts=PTS-STARTPTS,format=yuv420p",
            *enc, "-colorspace", "bt709", "-an", a.out]
     if subprocess.run(cmd).returncode:
         die("ffmpeg failed writing " + a.out)
-    got = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
-                          "stream=nb_read_frames", "-of", "csv=p=0", a.out], capture_output=True, text=True)
+    got = subprocess.run([FFPROBE, "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
+                          "stream=nb_read_frames", "-of", "csv=p=0", a.out], capture_output=True, text=True, encoding="utf-8", errors="replace")
     frames = int(got.stdout.strip() or 0)
     print(f"wrote {a.out}: {frames} frames at {a.fps:g} fps from take frame {n0}; "
           f"file 0.000 s = song {a.song_start - a.lead:.3f} s")
@@ -231,7 +247,7 @@ def changes(a):
         song = f"  song {r['song']:.3f}" if r["song"] is not None else ""
         print(f"video {r['video']:.3f}{song}  diff {r['diff']:.1f}  mean {r['mean']:.1f}")
     if a.json:
-        with open(a.json, "w") as fh:
+        with open(a.json, "w", encoding="utf-8") as fh:
             json.dump({"video": a.video, "roi": list(a.roi), "window": [a.start, a.end], "offset": a.offset,
                        "changes": rows}, fh, indent=1)
     if not rows:
@@ -240,12 +256,12 @@ def changes(a):
 
 
 def events(a):
-    starts = [float(line.split()[1]) for line in open(a.clock) if "Recording started" in line]
+    starts = [float(line.split()[1]) for line in open(a.clock, encoding="utf-8") if "Recording started" in line]
     if not starts:
         die(f"{a.clock}: no 'Recording started' line")
     rec = starts[0]
     raw = []
-    for line in open(a.events):
+    for line in open(a.events, encoding="utf-8"):
         parts = line.split()
         if len(parts) < 3 or parts[0] != "EVT":
             continue
@@ -280,9 +296,152 @@ def events(a):
                  f"{e['end']:.3f}" if e["kind"] == "drag" else f"({e['x']:.0f},{e['y']:.0f})")
         print(f"song {e['song']:8.3f}  {e['kind']:<4}  {e['name']:<28} {where}")
     if a.json:
-        with open(a.json, "w") as fh:
+        with open(a.json, "w", encoding="utf-8") as fh:
             json.dump({"clock": a.clock, "events_log": a.events, "recording_start_wall": rec, "offset": a.offset,
                        "events": out}, fh, indent=1)
+
+
+def cfr(a):
+    count = round(a.seconds * a.fps)
+    cmd = [FFMPEG, "-nostdin", "-y", "-v", "error", "-fflags", "+igndts", "-i", a.video, "-vf",
+           f"tpad=stop_mode=clone:stop_duration={a.seconds:g},fps={a.fps:g},format=yuv420p", "-frames:v", str(count),
+           "-c:v", "libx264", "-preset", "medium", "-crf", str(a.crf), "-movflags", "+faststart", "-an", a.out]
+    if subprocess.run(cmd).returncode:
+        die("ffmpeg failed writing " + a.out)
+    print(f"wrote {a.out}: {count} frames at {a.fps:g} fps")
+
+
+def gray_frames(video, filters, w, h):
+    """The video as w x h gray frames after the given filters."""
+    p = subprocess.run([FFMPEG, "-nostdin", "-v", "error", "-i", video, "-vf",
+                        ",".join([*filters, f"scale={w}:{h}", "format=gray"]), "-f", "rawvideo", "-"],
+                       capture_output=True)
+    frames = np.frombuffer(p.stdout, np.uint8)
+    return frames[:frames.size // (w * h) * (w * h)].reshape(-1, h, w)
+
+
+# mean grey-level change per frame at 270 px wide: above this the picture moved
+MOVED = 0.15
+
+
+def motion_faults(frames, fps, start):
+    """Stutter and jumps inside a window that should hold one continuous gesture."""
+    d = np.nan_to_num(diffs(frames))
+    moving = np.flatnonzero(d > MOVED)
+    if not len(moving):
+        return ["no motion in the window: the gesture did not happen, so record the take again"]
+    span = d[moving[0]:moving[-1] + 1] > MOVED
+    at = f"{start + moving[0] / fps:.2f}-{start + (moving[-1] + 1) / fps:.2f} s"
+    if len(span) <= 2:
+        return [f"jump at {at}: the view moved in {len(span)} frame(s). Record the move as one slow drag, or animate "
+                "a full-page capture in the composition"]
+    still = int((~span).sum())
+    if still / len(span) > 0.15:
+        stops = int((span[:-1] & ~span[1:]).sum())
+        return [f"stutter at {at}: {still} of {len(span)} frames stand still, in {stops} stop(s). Record at {fps:g} "
+                "fps with one dense gesture (a single slow drag, small deltas), or animate a full-page capture"]
+    return []
+
+
+def check(a):
+    if not os.path.isfile(a.video) or not os.path.getsize(a.video):
+        print(f"FAIL empty: {a.video} is missing or has no bytes. Record the take again.")
+        sys.exit(1)
+    p = subprocess.run([FFPROBE, "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
+                        "stream=width,height,nb_read_frames:stream_side_data=rotation:format=duration", "-of", "json",
+                        a.video], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    try:
+        data = json.loads(p.stdout)
+        stream = data["streams"][0]
+        count = int(stream["nb_read_frames"])
+    except (ValueError, KeyError, IndexError):
+        print(f"FAIL empty: {a.video} has no readable video frame. Record the take again.")
+        sys.exit(1)
+    w, h = stream["width"], stream["height"]
+    if any(abs(sd.get("rotation", 0)) % 180 == 90 for sd in stream.get("side_data_list", [])):
+        w, h = h, w
+    duration = float(data.get("format", {}).get("duration") or count / a.fps)
+    faults = []
+    if a.size and (w, h) != a.size:
+        faults.append(f"size: the take is {w}x{h}, not {a.size[0]}x{a.size[1]}. Capture at the native size.")
+    if a.seconds is not None and abs(count - round(a.seconds * a.fps)) > 1:
+        faults.append(f"frames: {count} of {round(a.seconds * a.fps)} ({a.seconds:g} s at {a.fps:g} fps). Run "
+                      f"sim_take.py cfr on the raw take, or record it again.")
+    small_w = 270
+    small_h = max(2, round(small_w * h / w / 2) * 2)
+    every = gray_frames(a.video, [f"fps={a.fps:g}"], small_w, small_h)
+    if not len(every):
+        faults.append("empty: no frame decodes. Record the take again.")
+    elif max(float(f.std()) for f in every[::max(1, int(a.fps // 2))]) < 3:
+        faults.append("blank: every sampled frame is one flat colour. Check the source is on screen, record again.")
+    elif a.max_hold is not None:
+        d = np.r_[np.inf, np.nan_to_num(diffs(every))[1:]]
+        longest, run, end = 0, 0, 0
+        for i, v in enumerate(d):
+            run = run + 1 if v < 0.02 else 0
+            if run > longest:
+                longest, end = run, i
+        if longest / a.fps > a.max_hold:
+            faults.append(f"frozen: the same frame repeats from {(end - longest) / a.fps:.2f} to {(end + 1) / a.fps:.2f}"
+                          f" s. Find why the source stopped, then record again.")
+    if a.scene and len(every):
+        t = duration / 2 if a.at is None else a.at
+        ref = gray_frames(a.scene, [], 64, 64)
+        shot = gray_frames(a.video, [f"fps={a.fps:g}", f"select=eq(n\\,{min(len(every) - 1, round(t * a.fps))})"], 64, 64)
+        if not len(ref):
+            die(f"cannot read the reference still {a.scene}")
+        away = float(np.abs(ref[0].astype(np.int16) - shot[0]).mean())
+        if away > 12:
+            faults.append(f"wrong scene: the frame at {t:.2f} s differs from {a.scene} by {away:.0f} grey levels. "
+                          "Open the intended screen and record again.")
+    if a.motion:
+        start, end = a.motion
+        window = gray_frames(a.video, [f"fps={a.fps:g}", f"trim=start={start}:end={end}"], small_w, small_h)
+        faults += motion_faults(window, a.fps, start)
+    for fault in faults:
+        print("FAIL", fault)
+    if not faults:
+        print(f"ok: {a.video}: {w}x{h}, {count} frames")
+    sys.exit(1 if faults else 0)
+
+
+def private_url(url):
+    """Why this address must not be recorded, or None for a public one."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").rstrip(".").lower()
+    if parts.scheme not in ("http", "https") or not host:
+        return "not an http(s) address"
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        if host == "localhost" or "." not in host or host.endswith((".localhost", ".local", ".internal", ".lan")):
+            return "a local name"
+        return "a tailnet name" if host.endswith(".ts.net") else None
+    return None if ip.is_global else "a loopback, private or link-local address"
+
+
+def public_url(a):
+    why = private_url(a.url)
+    if why:
+        print(f"FAIL {a.url} is {why}. Deploy the page, then record its public address.")
+        sys.exit(1)
+    print("ok", a.url)
+
+
+def size_of(text):
+    try:
+        w, h = (int(v) for v in text.lower().split("x"))
+    except ValueError:
+        raise argparse.ArgumentTypeError("size is WIDTHxHEIGHT")
+    return w, h
+
+
+def window_of(text):
+    try:
+        a, b = (float(v) for v in text.split(":"))
+    except ValueError:
+        raise argparse.ArgumentTypeError("window is A:B in seconds")
+    return a, b
 
 
 def main():
@@ -291,21 +450,30 @@ def main():
     s = sub.add_parser("sync"); s.add_argument("video"); s.add_argument("--roi", type=roi_of, required=True)
     s.add_argument("--start", type=float, required=True); s.add_argument("--end", type=float, required=True)
     s.add_argument("--thr", type=float, default=1.5, help="mean abs diff (0-255) that counts as a change")
-    s.add_argument("--json")
+    s.add_argument("--json", type=output_path)
     al = sub.add_parser("align"); al.add_argument("video"); al.add_argument("--offset", type=float, required=True)
     al.add_argument("--lead", type=float, default=3.0, help="seconds of take before song-start")
     al.add_argument("--song-start", type=float, default=0.0, help="song time that sits at file time = lead")
-    al.add_argument("--duration", type=float, required=True); al.add_argument("--out", required=True)
+    al.add_argument("--duration", type=float, required=True); al.add_argument("--out", type=output_path, required=True)
     al.add_argument("--fps", type=float, default=60); al.add_argument("--crf", type=int, default=15)
     al.add_argument("--all-intra", action="store_true", help="every frame a keyframe (-g 1), for seek-heavy use")
     c = sub.add_parser("changes"); c.add_argument("video"); c.add_argument("--roi", type=roi_of, required=True)
     c.add_argument("--start", type=float, required=True); c.add_argument("--end", type=float, required=True)
     c.add_argument("--offset", type=float); c.add_argument("--thr", type=float, default=0.8)
-    c.add_argument("--json")
+    c.add_argument("--json", type=output_path)
     e = sub.add_parser("events"); e.add_argument("--clock", required=True); e.add_argument("--events", required=True)
-    e.add_argument("--offset", type=float, required=True); e.add_argument("--json")
+    e.add_argument("--offset", type=float, required=True); e.add_argument("--json", type=output_path)
+    f = sub.add_parser("cfr"); f.add_argument("video"); f.add_argument("--seconds", type=float, required=True)
+    f.add_argument("--out", type=output_path, required=True); f.add_argument("--fps", type=float, default=60)
+    f.add_argument("--crf", type=int, default=16)
+    k = sub.add_parser("check"); k.add_argument("video"); k.add_argument("--size", type=size_of)
+    k.add_argument("--seconds", type=float); k.add_argument("--fps", type=float, default=60)
+    k.add_argument("--scene", help="a still of the screen the take should show"); k.add_argument("--at", type=float)
+    k.add_argument("--motion", type=window_of, help="A:B seconds holding one scroll or drag")
+    k.add_argument("--max-hold", type=float, help="longest allowed frozen stretch, seconds")
+    u = sub.add_parser("public-url"); u.add_argument("url")
     a = ap.parse_args()
-    {"sync": sync, "align": align, "changes": changes, "events": events}[a.cmd](a)
+    {"public-url": public_url, "sync": sync, "align": align, "changes": changes, "events": events, "cfr": cfr, "check": check}[a.cmd](a)
 
 
 if __name__ == "__main__":

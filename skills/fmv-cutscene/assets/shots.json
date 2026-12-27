@@ -1,0 +1,45 @@
+{
+  "title": "Opening cutscene",
+  "story": "One paragraph: who, what they face, the one thing they do about it and why, what it costs, where they go next.",
+  "fps": 24,
+  "duration": 12.0,
+  "size": [1440, 1080],
+  "music": "score.wav",
+  "hits": [4.2, 7.5],
+  "directions": "The lighthouse is at screen left and the moor at screen right. The giant walks right to left, the beam and the keeper go left to right.",
+  "world": ["The lamp is lit once and never goes out again", "The giant is seen in the first shot"],
+  "shots": [
+    {
+      "id": 1, "start": 0.0, "picture": "pictures/01.jpg", "title": "Something in the fog",
+      "see": "Moonlight through a gap in the fog. A giant taller than the lighthouse walks toward a sleeping village and shrinks from the one lantern on the road. The fog closes.",
+      "camera": "High wide, slow push toward the moor",
+      "sound": "Wind bed, one footstep at 0.4, stones rattle 0.3 s later",
+      "tells": "Something huge is coming, and it can't stand light",
+      "pays": 4
+    },
+    {
+      "id": 2, "start": 2.4, "picture": "pictures/02.jpg", "title": "One match left",
+      "see": "Over the keeper's shoulder: a single match in one hand, the cold lamp in front, the giant's shape beyond the glass.",
+      "camera": "Behind the keeper, eye height, still",
+      "sound": "Music thins, footsteps get closer",
+      "tells": "The keeper means to use the lamp against it",
+      "pays": 3
+    },
+    {
+      "id": 3, "start": 4.2, "picture": "pictures/03.jpg", "title": "The lamp catches",
+      "see": "Side on, the match, the wick and the dark lens in one picture. The match touches the wick and the lens fills with light.",
+      "camera": "Three-quarter side, medium, still",
+      "sound": "First hit, the flame takes with a low roar",
+      "tells": "This match lights that lamp",
+      "pays": 4
+    },
+    {
+      "id": 4, "start": 7.5, "picture": "pictures/04.jpg", "title": "What the light finds",
+      "see": "The beam burns a lane through the fog and uncovers the giant at the end of the moor road. It turns its face to the tower.",
+      "camera": "Behind the keeper, low, slow push",
+      "sound": "Second hit, then only wind and the lamp's hum",
+      "tells": "The keeper has to go and meet it",
+      "pays": "the game"
+    }
+  ]
+}

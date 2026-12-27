@@ -6,11 +6,15 @@
 
 Subcommands (all read JSON, none touches the network or any social account):
 
-  gate        candidates.json  -> decisions.json   rights (own, consent, campaign, publisher policy), freshness, subject, dedupe, edits, QA, content, approval
+  gate        candidates.json  -> decisions.json   rights (own, consent, campaign, publisher policy), freshness, subject, dedupe, edits, QA, content, approval, sentence edges
   health      posts.json       -> health.json      stuck / too-early / ok per post, share rate
   scoreboard  posts.json       -> scoreboard.csv   one row per post, ranked by share rate
   dashboard   --decisions --health -> dashboard.html   static page: at a glance, gate results, post health, lessons
   cleanup     DIR              -> list (default) or delete raw media older than the limit
+
+A candidate with "words" (a words.json beside candidates.json), "start_s" and "end_s" is also checked for sentence
+edges: the first spoken word starts a sentence and the last one ends one. A time the creator gives is the pick; the
+gate only widens it to the whole sentence, and length limits give way to the thought.
 
 Numeric defaults come from a video's claims and are this skill's choices, not platform rules.
 Override any of them with --policy policy.json.
@@ -26,6 +30,8 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+
+from output_path import output_path
 
 DEFAULT_POLICY = {
     "rights_mode": "strict",            # strict | fan-noncommercial
@@ -66,7 +72,27 @@ def merged_policy(path: str | None) -> dict:
     return policy
 
 
-def gate_candidate(c: dict, policy: dict) -> dict:
+def edge_problems(c: dict, base: Path) -> list[str]:
+    """Where the chosen range cuts a sentence, with the time that completes it."""
+    data = load_json(base / c["words"])
+    words = [{"text": w["text"], "start": w["start"], "end": w["end"]} for w in data] if isinstance(data, list) else [
+        {"text": w[2], "start": w[0], "end": w[1]} for s in data["segments"] for w in s["words"]]
+    start, end = float(c["start_s"]), float(c["end_s"])
+    inside = [i for i, w in enumerate(words) if start <= (w["start"] + w["end"]) / 2 <= end]
+    if not inside:
+        return [f"edges: no words between {start} and {end} s in {c['words']}"]
+    ends = [w["text"].strip().rstrip("\"')]").endswith((".", "!", "?", "\u2026", "\u3002")) for w in words]
+    first, last, problems = inside[0], inside[-1], []
+    if first and not ends[first - 1]:
+        head = next((i for i in range(first, 0, -1) if ends[i - 1]), 0)
+        problems.append(f"edges: starts mid-sentence on '{words[first]['text'].strip()}'; set start_s {words[head]['start']}")
+    if not ends[last]:
+        tail = next((i for i in range(last, len(words)) if ends[i]), len(words) - 1)
+        problems.append(f"edges: ends mid-sentence on '{words[last]['text'].strip()}'; set end_s {words[tail]['end']}")
+    return problems
+
+
+def gate_candidate(c: dict, policy: dict, base: Path = Path(".")) -> dict:
     reasons: list[str] = []
     notes: list[str] = []
     consent_needed: list[str] = []
@@ -146,6 +172,9 @@ def gate_candidate(c: dict, policy: dict) -> dict:
     if missing:
         reasons.append("qa: failed or unchecked " + ", ".join(missing))
 
+    if c.get("words"):
+        reasons.extend(edge_problems(c, base))
+
     flags = set(c.get("content_flags", [])) & set(policy["blocked_content"])
     if flags:
         reasons.append("content: blocked category " + ", ".join(sorted(flags)))
@@ -174,7 +203,7 @@ def cmd_gate(args) -> int:
     candidates = load_json(args.candidates)
     if not isinstance(candidates, list):
         raise SystemExit("candidates.json must be a list")
-    decisions = [gate_candidate(c, policy) for c in candidates]
+    decisions = [gate_candidate(c, policy, Path(args.candidates).parent) for c in candidates]
     summary: dict[str, int] = {}
     for d in decisions:
         summary[d["decision"]] = summary.get(d["decision"], 0) + 1
@@ -377,11 +406,11 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    g = sub.add_parser("gate"); g.add_argument("candidates"); g.add_argument("--policy"); g.add_argument("--out", default="decisions.json"); g.set_defaults(fn=cmd_gate)
-    h = sub.add_parser("health"); h.add_argument("posts"); h.add_argument("--policy"); h.add_argument("--now"); h.add_argument("--out", default="health.json"); h.set_defaults(fn=cmd_health)
-    s = sub.add_parser("scoreboard"); s.add_argument("health"); s.add_argument("--out", default="scoreboard.csv"); s.set_defaults(fn=cmd_scoreboard)
+    g = sub.add_parser("gate"); g.add_argument("candidates"); g.add_argument("--policy"); g.add_argument("--out", type=output_path, default="decisions.json"); g.set_defaults(fn=cmd_gate)
+    h = sub.add_parser("health"); h.add_argument("posts"); h.add_argument("--policy"); h.add_argument("--now"); h.add_argument("--out", type=output_path, default="health.json"); h.set_defaults(fn=cmd_health)
+    s = sub.add_parser("scoreboard"); s.add_argument("health"); s.add_argument("--out", type=output_path, default="scoreboard.csv"); s.set_defaults(fn=cmd_scoreboard)
     d = sub.add_parser("dashboard"); d.add_argument("--decisions", required=True); d.add_argument("--health", required=True)
-    d.add_argument("--lessons"); d.add_argument("--title", default="Clip pipeline"); d.add_argument("--subtitle", default="Gate decisions and post health"); d.add_argument("--out", default="dashboard.html"); d.set_defaults(fn=cmd_dashboard)
+    d.add_argument("--lessons"); d.add_argument("--title", default="Clip pipeline"); d.add_argument("--subtitle", default="Gate decisions and post health"); d.add_argument("--out", type=output_path, default="dashboard.html"); d.set_defaults(fn=cmd_dashboard)
     c = sub.add_parser("cleanup"); c.add_argument("dir"); c.add_argument("--policy"); c.add_argument("--max-age-hours", type=float); c.add_argument("--keep", action="append"); c.add_argument("--apply", action="store_true"); c.set_defaults(fn=cmd_cleanup)
 
     args = parser.parse_args(argv)

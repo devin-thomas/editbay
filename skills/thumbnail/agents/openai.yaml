@@ -1,0 +1,4 @@
+interface:
+  display_name: "Thumbnail"
+  short_description: "Titled, gated thumbnail options for A/B testing from the brand profile"
+  default_prompt: "Use $editbay:thumbnail to make at least three titled thumbnail options for this video and put them on a review page."

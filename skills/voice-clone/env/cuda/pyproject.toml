@@ -1,0 +1,29 @@
+# The voice worker's environment on Windows or Linux with an NVIDIA GPU (CUDA 12.8 wheels). voice_profile.py setup
+# installs it into ~/.config/editbay/voice-env. It is separate because qwen-tts pins its own transformers version.
+[project]
+name = "editbay-voice-cuda"
+version = "1.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "qwen-tts==0.1.1",
+  "torch==2.8.0",
+  "torchaudio==2.8.0",
+  "soundfile",
+  "uppercut-tts-worker>=1.1.0",
+]
+
+[tool.uv]
+package = false
+environments = [
+  "sys_platform == 'win32' and platform_machine == 'AMD64'",
+  "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128" }]
+torchaudio = [{ index = "pytorch-cu128" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

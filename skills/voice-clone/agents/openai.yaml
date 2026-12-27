@@ -1,0 +1,4 @@
+interface:
+  display_name: "Voice Clone"
+  short_description: "Record, prepare, audition and approve a creator's own voice for narration"
+  default_prompt: "Use $editbay:voice-clone to turn my recording into a narration voice I can approve and use in every video."

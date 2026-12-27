@@ -1,115 +1,74 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
+# dependencies = ["uppercut-subprocess-runner>=1.1.1", "uppercut-revisioned-file>=1.0.0"]
 # ///
-"""Run the HyperFrames CLI at the pinned version with paid-service keys removed.
+"""Run the HyperFrames CLI at editbay's pinned version, and make a finished render one you can trust.
 
-Why: HyperFrames 0.8.79 reads GEMINI_API_KEY or GOOGLE_API_KEY and, when one is set, sends frames to Gemini from
-`snapshot` and from `check --snapshots`. `check` has no --describe flag to turn that off (probed 2026-09-26), and a
-Codex run once dropped `--describe false` after `check` rejected it. The CLI also reads HeyGen, HyperFrames cloud,
-OpenRouter and ElevenLabs keys. Removing the keys makes every paid path impossible instead of relying on a flag.
+  hf.py check hf/ --json --at-transitions [--check-timeout 180] [--host NAME]
+  hf.py snapshot hf/ --at 1.2,4.8 [--host NAME]       (--review: every beat, every cut, and a phone-size sheet)
+  hf.py render hf/ -o renders/review.mp4 --quality high                      the whole film
+  hf.py render hf/ -o renders/note-3.mp4 --cue C07 [--pad 0.5]               one cue, or C07,C08, with 0.5 s around it
+  hf.py render hf/ -o renders/note-3.mp4 --window 77.9:98.2                  these seconds, with their audio
+  hf.py render hf/ -o renders/review.mp4 --host NAME                         on a render host from the config
+  hf.py wait OUT [--timeout S]     block until the newest render of OUT ends; returns its exit code
+  hf.py refresh OUT [OUT ...]      keep a render that is current, render it again when anything has changed or it is cut short
+  hf.py repeat OUT                 render it once more and list the frames that differ (exit 1 when any do)
+  hf.py stop OUT                   end a render and every browser it started, here or on its host
+  hf.py tts "A line." --voice af_heart --output line.wav      the draft voice; its first run installs it in its own folder
+  hf.py ANYTHING ELSE ...          goes to the CLI: lint, history, timeline, diff, measure, skills update, ...
+  hf.py --dry-run COMMAND ...      print the command and the keys taken out of its environment
 
-Usage:
-  hf.py check hf/ --json --at-transitions [--check-timeout 180]
-  hf.py snapshot hf/ --at 1.2,4.8          (--describe false is added when absent)
-  hf.py render --fps 60 --quality high -o ../renders/review.mp4     (run from inside the project, as with npx)
-  hf.py render --resolution landscape-4k ...  (prints disk preflight; auto workers fall back to one when needed)
-  hf.py --allow-paid snapshot hf/ --describe "Is the logo visible?"  (keeps the keys: only with the creator's approval
-                                                                        and an estimate in HUMAN_QUEUE.md)
-  hf.py --dry-run snapshot hf/ --at 1       (print the command and the keys that would be removed; run nothing)
-Version: EDITBAY_HF_VERSION or 0.8.79. Exit code is the CLI's; a timed-out check exits 124 and reports PENDING JSON.
+render: start it in the background and use one wait. It writes OUT.render.json {run_id, started, finished, project_hash,
+  version, window, exit_code, output_sha256, ...}; wait and refresh trust only a record whose project hash and file hash
+  still match, so an earlier run's result never passes for this one. Before the first frame it resolves every src, href,
+  poster, url() and mounted page to a file and exits 1 naming each one that is missing. A file that fails to load during
+  the render fails it (--no-best-effort). Frames and caches go to a folder of the run's own that is removed afterwards
+  ("render_hosts": {"local": {"tmp": ...}} moves it to another disk). --cue takes its time from index.html, else from
+  beats.resolved.json beside the project. --progress shows the CLI's progress lines. At 4K it prints a disk estimate and
+  adds --workers 1 when auto workers do not fit. In a folder with EDIT.md each render is logged in qa/renders.jsonl, and
+  full renders stop at that file's "Render budget: N"; drafts and windows do not count.
+--host: copies what the host lacks, renders there detached, and copies the file back checked by sha256. A lost connection
+  or a closed terminal does not end it: hf.py wait OUT picks it up. tools/hf_host.py shows the config.
+Keys: every paid-service key is taken out of the environment, so no command can bill or send a frame to a vision API
+  (0.8.79 sent frames to Gemini from snapshot and check --snapshots whenever a key was set). --allow-paid keeps them, with
+  the creator's approval and an estimate in HUMAN_QUEUE.md. Telemetry is off, which also makes feedback and events send
+  nothing. share, publish, cloud and feedback --file-issue send the project away: they run with --allow-upload, after
+  the creator's approval.
+Version: tools/hf_version.py, or EDITBAY_HF_VERSION for one run. ffmpeg: the pinned pair of tools/ffpin.py.
+Exit code: the CLI's own. wait: 3 no render, 124 still running at --timeout, 125 the render died. A check that prints
+  nothing for --check-timeout seconds (180) is stopped: exit 124 and PENDING JSON. One that keeps reporting runs on: a
+  busy 42 s composition takes 4 minutes.
+
+check also runs editbay's own rules, which the CLI's check passes; with --json they are the "editbay" section, and any
+error makes the check fail:
+  - frame-grid: a data-start or start + data-duration more than 0.001 frames off the root's data-fps grid. The
+    renderer snaps clip edges only that close, so 94.967 (frame 5698 at 60 fps is 94.96667) opened a cutaway on one
+    black frame. Write k/fps with 6 decimals (hf_scaffold.py does).
+  - seek-visibility: a timeline script sets visibility or autoAlpha. The runtime manages visibility on timed clips
+    itself; GSAP visibility toggles left HUD counters hidden after backward seeks. Hide with opacity fromTo pairs
+    (immediateRender: false).
+  - negative-position: a timeline call at a negative time. GSAP moves every other tween later to make room: with one at
+    -0.6, a box due at x 252 at 1.5 s had not moved, and the CLI's check passed it.
+  - missing-asset: a file named in the page, its styles or the pages it mounts does not exist, or differs in capitals.
+  - font-mapping: the compiler's "No deterministic font mapping" warning, which check leaves on stderr. The family is
+    not embedded, so each machine renders its own fallback ('ui-monospace, monospace' never became JetBrains Mono).
 """
 import json
 import os
-import re
 import shlex
-import shutil
-import signal
 import subprocess
 import sys
-import tempfile
+import threading
+import time
 
-VERSION = os.environ.get("EDITBAY_HF_VERSION", "0.8.79")
-PAID_KEYS = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "HYPERFRAMES_API_KEY", "HEYGEN_API_KEY", "OPENROUTER_API_KEY",
-             "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "KIE_API_KEY", "FISH_AUDIO_API_KEY")
-FOUR_K_RESOLUTIONS = {"4k", "landscape-4k", "portrait-4k", "uhd"}
-FRAME_BYTES_PER_PIXEL = 0.125  # conservative HyperFrames temporary-frame estimate, calibrated against the 11.6 GB run
-ESTIMATE_HEADROOM = 1.15
+from uppercut_subprocess_runner import run
 
+import hf_render
+from hf_project import editbay_lint, option_value, project_dir, take_flag
+from hf_version import cli, cli_env, draft_voice_python, node_problem
 
-def option_value(args, name):
-    for i, value in enumerate(args):
-        if value == name and i + 1 < len(args):
-            return args[i + 1]
-        if value.startswith(name + "="):
-            return value.split("=", 1)[1]
-    return None
-
-
-def project_dir(args):
-    """Find a render project's index.html, or use the caller's project directory."""
-    skip_next = False
-    for value in args[1:]:
-        if skip_next:
-            skip_next = False
-            continue
-        if value in ("--fps", "--quality", "--resolution", "--workers", "-o", "--output"):
-            skip_next = True
-            continue
-        if value.startswith("-"):
-            continue
-        if os.path.isdir(value) and os.path.isfile(os.path.join(value, "index.html")):
-            return os.path.abspath(value)
-    return os.getcwd()
-
-
-def render_preflight(args):
-    """Return adjusted render args and a human-readable disk preflight."""
-    if not args or args[0] != "render":
-        return args, []
-    resolution = (option_value(args, "--resolution") or "").lower()
-    if resolution not in FOUR_K_RESOLUTIONS:
-        return args, []
-    dims = (2160, 3840) if "portrait" in resolution else (3840, 2160)
-    project = project_dir(args)
-    index = os.path.join(project, "index.html")
-    duration = None
-    fps = option_value(args, "--fps")
-    if os.path.isfile(index):
-        source = open(index, encoding="utf-8", errors="ignore").read()
-        match = re.search(r'data-duration=["\']([0-9]+(?:\.[0-9]+)?)["\']', source)
-        if match:
-            duration = float(match.group(1))
-        if fps is None:
-            match = re.search(r'data-fps=["\']([0-9]+(?:\.[0-9]+)?)["\']', source)
-            if match:
-                fps = match.group(1)
-    fps_value = float(fps or 60)
-    free = shutil.disk_usage(tempfile.gettempdir()).free
-    lines = [f"hf.py 4K disk preflight: project={project} resolution={dims[0]}x{dims[1]} free={free / 1024**3:.2f} GiB"]
-    if duration is None:
-        lines.append("hf.py 4K disk preflight: duration unavailable; cannot estimate temporary frames; use --workers 1")
-        return args, lines
-    frame_count = max(1, round(duration * fps_value))
-    one_worker = frame_count * dims[0] * dims[1] * FRAME_BYTES_PER_PIXEL
-    workers_value = option_value(args, "--workers")
-    workers = 4 if not workers_value or workers_value.lower() == "auto" else int(workers_value)
-    multi_worker = one_worker * max(workers, 1)
-    threshold = multi_worker * ESTIMATE_HEADROOM
-    lines.append(f"hf.py 4K disk preflight: {duration:g}s @ {fps_value:g} fps = {frame_count} frames; "
-                 f"one-worker estimate={one_worker / 1024**3:.2f} GiB; multi-worker estimate="
-                 f"{multi_worker / 1024**3:.2f} GiB ({workers} workers); headroom threshold={threshold / 1024**3:.2f} GiB")
-    adjusted = list(args)
-    if free < threshold and (not workers_value or workers_value.lower() == "auto"):
-        adjusted += ["--workers", "1"]
-        lines.append("hf.py 4K disk preflight: recommendation=--workers 1 (appended; multi-worker estimate is too close to free disk)")
-    elif free < threshold and workers > 1:
-        lines.append("hf.py 4K disk preflight: WARNING explicit worker count may exceed free disk; choose --workers 1")
-    else:
-        lines.append(f"hf.py 4K disk preflight: recommendation=--workers {workers}")
-    if free < one_worker * ESTIMATE_HEADROOM:
-        lines.append("hf.py 4K disk preflight: WARNING even the one-worker estimate is close to or above free disk")
-    return adjusted, lines
+UPLOADS = ("share", "publish", "cloud", "lambda", "cloudrun")  # send the project or its video to a service
 
 
 def phase_from(output):
@@ -144,40 +103,50 @@ def timeout_seconds(args):
 
 def run_check(cmd, env, args):
     timeout = timeout_seconds(args)
-    proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                            start_new_session=True)
+    heard, quiet, ended = [time.monotonic()], threading.Event(), threading.Event()
+
+    def listen(stream, chunk):
+        heard[0] = time.monotonic()
+        if stream == "stderr":      # its progress, as it comes
+            sys.stderr.write(chunk.decode("utf-8", "replace"))
+            sys.stderr.flush()
+
+    def watch():
+        while not ended.wait(0.2):
+            if time.monotonic() - heard[0] > timeout:
+                quiet.set()
+                return
+
+    threading.Thread(target=watch, daemon=True).start()
     try:
-        out, err = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired as exc:
-        partial_out = exc.stdout or ""
-        partial_err = exc.stderr or ""
-        if isinstance(partial_out, bytes):
-            partial_out = partial_out.decode(errors="replace")
-        if isinstance(partial_err, bytes):
-            partial_err = partial_err.decode(errors="replace")
-        try:
-            os.killpg(proc.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
-            proc.wait()
-        combined = (partial_out + "\n" + partial_err).strip()
+        done = run(cmd, env=env, cancel=quiet, on_output=listen, max_output=None)
+    finally:
+        ended.set()
+    out, err = done.stdout_text, done.stderr_text
+    if quiet.is_set() and done.stop_reason == "cancelled":
+        combined = (out + "\n" + err).strip()
         payload = {"ok": False, "status": "PENDING", "phase": phase_from(combined),
                    "command": cmd, "timeout_s": timeout,
                    "child_command": child_command(combined),
-                   "detail": "HyperFrames check exceeded its bounded timeout; inspect and rerun after the browser child is fixed",
+                   "detail": f"HyperFrames check printed nothing for {timeout:g} s and was stopped; fix the phase named here and run it again",
                    "child_output_tail": combined[-2000:]}
         print(json.dumps(payload))
-        print(f"hf.py: check timeout after {timeout:g}s; phase={payload['phase']}; child={payload['child_command']}", file=sys.stderr)
+        print(f"hf.py: check went quiet for {timeout:g}s; phase={payload['phase']}; child={payload['child_command']}", file=sys.stderr)
         return 124
-    if out:
+    lint = editbay_lint(project_dir(args), err)
+    try:
+        payload = json.loads(out) if "--json" in args else None
+    except json.JSONDecodeError:
+        payload = None
+    if isinstance(payload, dict):
+        payload["editbay"] = lint
+        payload["ok"] = bool(payload.get("ok")) and lint["ok"]
+        print(json.dumps(payload))
+    else:
         sys.stdout.write(out)
-    if err:
-        sys.stderr.write(err)
-    return proc.returncode
+        for f in lint["findings"]:
+            print(f"editbay {f['severity']}: {f['code']} ({f['file']}): {f['message']}", file=sys.stderr)
+    return done.exit_code or (0 if lint["ok"] else 1)
 
 
 def main():
@@ -185,48 +154,53 @@ def main():
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
-    allow_paid = "--allow-paid" in args
-    dry = "--dry-run" in args
-    check_timeout = None
-    cleaned = []
-    i = 0
-    while i < len(args):
-        value = args[i]
-        if value == "--check-timeout":
-            if i + 1 >= len(args):
-                raise SystemExit("hf.py: --check-timeout needs seconds")
-            check_timeout = args[i + 1]
-            i += 2
-            continue
-        if value.startswith("--check-timeout="):
-            check_timeout = value.split("=", 1)[1]
-            i += 1
-            continue
-        if value not in ("--allow-paid", "--dry-run"):
-            cleaned.append(value)
-        i += 1
-    args = cleaned
+    args, allow_paid = take_flag(args, "--allow-paid", value=False)
+    args, allow_upload = take_flag(args, "--allow-upload", value=False)
+    args, dry = take_flag(args, "--dry-run", value=False)
+    args, check_timeout = take_flag(args, "--check-timeout")
     if check_timeout is not None:
         os.environ["EDITBAY_HF_CHECK_TIMEOUT"] = check_timeout
-    if args and args[0] == "snapshot" and "--describe" not in args and not allow_paid:
+    command = args[0]
+    if command == "_job":  # on a render host
+        return hf_render.job(args[1])
+    if command in ("wait", "refresh", "repeat", "stop"):
+        args, timeout = take_flag(args, "--timeout")
+        if len(args) < 2:
+            raise SystemExit(f"hf.py: {command} needs the output of a render: hf.py {command} OUT")
+        if command == "wait":
+            codes = [hf_render.wait(out, float(timeout) if timeout else None) for out in args[1:]]
+        else:
+            codes = [getattr(hf_render, command)(out) for out in args[1:]]
+        return next((c for c in codes if c), 0)
+    if (command in UPLOADS or command == "feedback" and "--file-issue" in args) and not allow_upload:
+        raise SystemExit(f"hf.py: {command} sends the project to a service outside this machine. With the creator's approval: "
+                         f"hf.py --allow-upload {shlex.join(args)}")
+    if command == "snapshot" and "--describe" not in args and not allow_paid:
         args += ["--describe", "false"]
-    args, preflight = render_preflight(args)
-    for line in preflight:
-        print(line, file=sys.stderr)
-    env = dict(os.environ)
-    removed = [] if allow_paid else [k for k in PAID_KEYS if k in env]
-    for key in removed:
-        env.pop(key)
-    cmd = ["npx", "--yes", f"hyperframes@{VERSION}", *args]
+    if dry:
+        _, removed = cli_env(allow_paid)
+        env = hf_render.cli_environment(allow_paid)
+        print(shlex.join(cli(*args)))
+        print("removed from env:", ", ".join(removed) or "none (no paid keys set)")
+        print("ffmpeg:", env["HYPERFRAMES_FFMPEG_PATH"])
+        return 0
     if allow_paid:
         print("hf.py: --allow-paid keeps paid-service keys; this run may call paid APIs", file=sys.stderr)
-    if dry:
-        print(" ".join(shlex.quote(x) for x in cmd))
-        print("removed from env:", ", ".join(removed) or "none (no paid keys set)")
-        return 0
-    if args and args[0] == "check":
-        return run_check(cmd, env, args)
-    return subprocess.run(cmd, env=env).returncode
+    if command == "render" and not {"--help", "-h"} & set(args):
+        return hf_render.render(args, allow_paid)
+    if command in ("check", "snapshot"):
+        args, host = take_flag(args, "--host")
+        if host and host != "local":
+            return hf_render.on_host(args, host)
+    problem = node_problem()
+    if problem:
+        raise SystemExit("hf.py: " + problem)
+    env = hf_render.cli_environment(allow_paid)
+    if command == "tts" and not {"--help", "-h", "--list"} & set(args):
+        env["HYPERFRAMES_PYTHON"] = draft_voice_python()
+    if command == "check":
+        return run_check(cli(*args), env, args)
+    return subprocess.run(cli(*args), env=env).returncode
 
 
 if __name__ == "__main__":

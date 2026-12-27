@@ -1,4 +1,4 @@
 interface:
   display_name: "Delivery Pack"
-  short_description: "Masters, vertical cut, captions, chapters, thumbnails, manifest"
-  default_prompt: "Use $editbay:delivery-pack to render the delivery variants of this edit and package them with captions, thumbnails, and a manifest."
+  short_description: "Verified masters, captions, platform copy, a phone review page and sent copies"
+  default_prompt: "Use $editbay:delivery-pack to check, package and verify the delivery variants of this edit, put them on a review page, and send the copies."

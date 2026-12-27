@@ -1,6 +1,6 @@
 # Performance driver: patterns and traps
 
-Measured on the Demo Artist trailer (2026-09-29, iOS 27 simulators, iPhone 17 + iPad Pro 13", Xcode 26): 5 kept takes out
+Measured on a music app's trailer (2026-09-29, iOS 27 simulators, iPhone 17 + iPad Pro 13", Xcode 26): 5 kept takes out
 of 13 recorded. Every trap below cost at least one take.
 
 ## Timing

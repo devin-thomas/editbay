@@ -10,6 +10,8 @@ description: <One line: what pieces this style makes, at what length, with its s
 
 <Two sentences: what the style is for and the one idea that carries it. Source of truth: the breakdown.>
 
+Status: proof to send: <the 10-15 s piece that will show it>
+
 ## Grammar
 1. <Rule with a number, traced to a breakdown principle.>
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Branded Logos"
+  short_description: "Official brand logos on screen the moment each name is said"
+  default_prompt: "Use $editbay:branded-logos to add brand logos that pop up when each product or company is named in this video."

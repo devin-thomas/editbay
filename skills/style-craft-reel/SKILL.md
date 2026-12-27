@@ -6,8 +6,12 @@ description: A 12-20 second craft showreel on a beat grid, in which one brand mo
 # Style: craft reel
 
 Range, proven in fifteen seconds: each chapter is a different discipline, and one motif ties them together so the
-variety reads as one voice. Source of truth: the breakdown in `examples/style-from-kenn-reel/reference/BREAKDOWN.md`
-of the editbay repository (principles 1-9); this skill restates them as rules with numbers.
+variety reads as one voice.
+
+Status: proof to send: the 16.5 s reel built from it measures inside its acceptance numbers; the creator's verdict on
+it goes here.
+
+The rules below come from the measured breakdown of one reference reel, nine principles restated with their numbers.
 
 Paths: `$EB` is the editbay root, the folder holding `skills/` and `tools/` (`../..` from this skill's folder). Tools run as `uv run $EB/tools/<tool>.py`.
 
@@ -56,9 +60,10 @@ flurry (a pre-drop gap), an impact on the lockup, the end-hit ringing under the 
 
 ## Acceptance
 
-- `beat_grid.py align --cuts qa/cuts.json --beats sound/bed.grid.json --half --tolerance-ms 34` passes (60 fps).
+- `uv run $EB/tools/beat_grid.py align --cuts qa/frames.json --beats sound/bed.grid.json --half --tolerance-ms 34`
+  passes at 60 fps (`verify_report.py` writes `qa/frames.json` from the render).
 - Cuts by third back-loaded (last third > 50% of cuts); 5-7 labelled chapters; final hold at least 1.5 s.
-- -14 LUFS within 1 LU, true peak at or below -1 dBTP; `hyperframes check` clean.
+- -14 LUFS within 1 LU, true peak at or below -1 dBTP; `hf.py check hf/` clean.
 
 ## Checklist
 

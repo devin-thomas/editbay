@@ -1,0 +1,4 @@
+interface:
+  display_name: "Diagram Build-up"
+  short_description: "An Excalidraw board that appears a piece at a time on the spoken word"
+  default_prompt: "Use $editbay:diagram-build-up to make this diagram appear one piece at a time as the narration says each word."

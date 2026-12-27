@@ -13,6 +13,6 @@ In Codex, Grok Build or another agent, connect `https://editbay.uppercut-labs.co
 
 The hosted service returns text only: instructions, source documents and the Python scripts. It runs nothing. The skills name scripts as `$EB/tools/<name>.py`. Without the plugin, pick a folder for `$EB` (for example `~/editbay`), call `list_tools`, and save every script it lists in `$EB/tools`, because some call their siblings. Check each SHA-256, read what you are about to run, and run it locally with `uv run`. Keep your footage, credentials, brand profiles, voice references and generated runs in a separate local project.
 
-Give the agent a goal, audience, source-media location, output format, and constraints. Ask it to write the brief and acceptance criteria before editing, then report evidence for each completed check.
+Ask for the video in your own words: what it is for, who watches it and on what, and where your footage is. `video-director` turns each sentence into a file to deliver and starts with the first one you named. To narrate in your own voice, ask for `voice-clone` first.
 
 The six tools are `list_skills`, `search_editbay`, `get_skill`, `read_document`, `list_tools`, and `get_tool`. Read all pages when `nextOffset` is present. The MCP cannot upload, render, record or publish for you.

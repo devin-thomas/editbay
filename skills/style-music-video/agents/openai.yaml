@@ -1,0 +1,4 @@
+interface:
+  display_name: "Style: Music Video"
+  short_description: "Cut performance takes to a song, in sync, on its hits"
+  default_prompt: "Use $editbay:style-music-video to cut these performance takes to the song."

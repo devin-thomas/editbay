@@ -22,15 +22,16 @@ TOOL = ROOT / "tools/clip_pipeline.py"
 SPEC = importlib.util.spec_from_file_location("clip_pipeline", TOOL)
 cp = importlib.util.module_from_spec(SPEC)
 sys.modules["clip_pipeline"] = cp
+sys.path.insert(0, str(TOOL.parent))
 SPEC.loader.exec_module(cp)
 
-CANDIDATES = json.loads((SKILL / "fixtures/candidates.json").read_text())
+CANDIDATES = json.loads((SKILL / "fixtures/candidates.json").read_text(encoding="utf-8"))
 POSTS = SKILL / "fixtures/posts.json"
 NOW = "2026-11-20T16:00:00Z"
 
 
 def run(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(TOOL), *args], capture_output=True, text=True, cwd=cwd)
+    return subprocess.run([sys.executable, str(TOOL), *args], capture_output=True, text=True, cwd=cwd, encoding="utf-8", errors="replace")
 
 
 class GateTests(unittest.TestCase):
@@ -142,7 +143,7 @@ class GateTests(unittest.TestCase):
     def test_unknown_policy_key_is_an_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "p.json"
-            path.write_text('{"max_age": 5}')
+            path.write_text('{"max_age": 5}', encoding="utf-8")
             with self.assertRaises(SystemExit):
                 cp.merged_policy(str(path))
 
@@ -151,7 +152,7 @@ class HealthTests(unittest.TestCase):
     def test_statuses(self):
         policy = dict(cp.DEFAULT_POLICY)
         now = cp.parse_time(NOW)
-        posts = {p["id"]: cp.health_post(p, policy, now) for p in json.loads(POSTS.read_text())}
+        posts = {p["id"]: cp.health_post(p, policy, now) for p in json.loads(POSTS.read_text(encoding="utf-8"))}
         self.assertEqual(posts["P-001"]["status"], "ok")
         self.assertEqual(posts["P-003"]["status"], "stuck")
         self.assertIn("ask a person", posts["P-003"]["action"])
@@ -195,7 +196,7 @@ class PauseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "h.json"
             self.assertEqual(run("health", str(POSTS), "--now", NOW, "--out", str(out)).returncode, 0)
-            self.assertEqual(json.loads(out.read_text())["pause_recommended"], [])
+            self.assertEqual(json.loads(out.read_text(encoding="utf-8"))["pause_recommended"], [])
 
 
 class CliTests(unittest.TestCase):
@@ -204,7 +205,7 @@ class CliTests(unittest.TestCase):
             t = Path(tmp)
             r = run("gate", str(SKILL / "fixtures/candidates.json"), "--out", str(t / "d.json"))
             self.assertEqual(r.returncode, 0, r.stderr)
-            summary = json.loads((t / "d.json").read_text())["summary"]
+            summary = json.loads((t / "d.json").read_text(encoding="utf-8"))["summary"]
             self.assertEqual(summary, {"needs_human_approval": 5, "needs_consent": 1, "reject": 7})
             r = run("health", str(POSTS), "--now", NOW, "--out", str(t / "h.json"))
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -216,7 +217,7 @@ class CliTests(unittest.TestCase):
             self.assertEqual(rows[-1]["id"], "P-005")
             r = run("dashboard", "--decisions", str(t / "d.json"), "--health", str(t / "h.json"), "--lessons", str(SKILL / "fixtures/lessons.txt"), "--out", str(t / "dash.html"))
             self.assertEqual(r.returncode, 0, r.stderr)
-            page = (t / "dash.html").read_text()
+            page = (t / "dash.html").read_text(encoding="utf-8")
             self.assertIn("SAMPLE DATA", page)
             self.assertIn("P-003 is stuck", page)
             self.assertIn("role=\"tab\"", page)
@@ -225,18 +226,18 @@ class CliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
             bad = [{**CANDIDATES[0], "title": "<script>alert(1)</script>"}]
-            (t / "c.json").write_text(json.dumps(bad))
+            (t / "c.json").write_text(json.dumps(bad), encoding="utf-8")
             run("gate", str(t / "c.json"), "--out", str(t / "d.json"))
             run("health", str(POSTS), "--now", NOW, "--out", str(t / "h.json"))
             run("dashboard", "--decisions", str(t / "d.json"), "--health", str(t / "h.json"), "--out", str(t / "x.html"))
-            page = (t / "x.html").read_text()
+            page = (t / "x.html").read_text(encoding="utf-8")
             self.assertNotIn("<script>alert(1)", page)
             self.assertIn("&lt;script&gt;alert(1)", page)
 
     def test_bad_input_exits_nonzero_without_traceback(self):
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / "posts.json"
-            bad.write_text('[{"id": "a"}]')
+            bad.write_text('[{"id": "a"}]', encoding="utf-8")
             r = run("health", str(bad), "--out", str(Path(tmp) / "h.json"))
             self.assertEqual(r.returncode, 2)
             self.assertIn("ERROR", r.stderr)
@@ -256,7 +257,7 @@ class CleanupTests(unittest.TestCase):
             t = Path(tmp)
             old, new, kept = t / "old.mp4", t / "new.mp4", t / "scoreboard.csv"
             for p in (old, new, kept):
-                p.write_text("x")
+                p.write_text("x", encoding="utf-8")
             past = time.time() - 30 * 3600
             for p in (old, kept):
                 os.utime(p, (past, past))

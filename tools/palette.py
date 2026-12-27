@@ -15,6 +15,9 @@ import argparse, json, os, subprocess, tempfile
 import numpy as np
 from PIL import Image, ImageDraw
 
+from ffpin import FFMPEG
+from output_path import output_path
+
 
 def pixels(path, every, start, end):
     ext = os.path.splitext(path)[1].lower()
@@ -22,7 +25,7 @@ def pixels(path, every, start, end):
         ims = [Image.open(path).convert("RGB")]
     else:
         tmp = tempfile.mkdtemp(prefix="pal_")
-        cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y"] + (["-ss", str(start)] if start else []) + \
+        cmd = [FFMPEG, "-nostdin", "-v", "error", "-y"] + (["-ss", str(start)] if start else []) + \
               (["-to", str(end)] if end else []) + ["-i", path, "-vf", f"fps=1/{every},scale=160:-2", f"{tmp}/f_%05d.png"]
         subprocess.run(cmd, check=True)
         ims = [Image.open(os.path.join(tmp, f)).convert("RGB") for f in sorted(os.listdir(tmp))]
@@ -45,7 +48,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("src"); ap.add_argument("--colors", type=int, default=8); ap.add_argument("--every", type=float, default=1.0)
     ap.add_argument("--start", type=float); ap.add_argument("--end", type=float)
-    ap.add_argument("--json"); ap.add_argument("--swatch")
+    ap.add_argument("--json", type=output_path); ap.add_argument("--swatch", type=output_path)
     a = ap.parse_args()
     px = pixels(a.src, a.every, a.start, a.end)
     if len(px) > 200000:
@@ -62,7 +65,7 @@ def main():
     for c in out:
         print(f"{c['hex']}  {c['share'] * 100:5.1f}%  {c['role']}")
     if a.json:
-        json.dump({"source": a.src, "palette": out}, open(a.json, "w"), indent=1)
+        json.dump({"source": a.src, "palette": out}, open(a.json, "w", encoding="utf-8"), indent=1)
     if a.swatch:
         im = Image.new("RGB", (100 * len(out), 120), "white"); d = ImageDraw.Draw(im)
         for i, c in enumerate(out):

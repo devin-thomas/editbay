@@ -1,45 +1,85 @@
 # EditBay
 
-Video-editing skills and local tools for coding agents. Turn a brief into a timed edit, verify the delivered file, and keep the evidence beside the work.
+Skills and local tools that let a coding agent edit real footage, build motion pieces, narrate in your own voice, and check its own work before you watch it.
 
-[Showcase](https://editbay.uppercut-labs.com) · [Hosted MCP](https://editbay.uppercut-labs.com/mcp) · [MCP setup](mcp/README.md)
+[Showcase](https://editbay.uppercut-labs.com) · [Hosted MCP](https://editbay.uppercut-labs.com/mcp) · [Design](docs/DESIGN.md) · [Changelog](CHANGELOG.md)
 
-## Start with your agent
-
-Connect the read-only hosted MCP, then ask for `video-director`. It serves skills, runbooks and the Python scripts as read-only text (`list_tools`, `get_tool`); it runs nothing, does not accept media, access your computer, or perform edits remotely. Without the plugin, save the scripts together in a local `tools/` folder and run them with `uv run`.
-
-```json
-{"mcpServers":{"editbay":{"url":"https://editbay.uppercut-labs.com/mcp"}}}
-```
-
-For local editing, install this checkout as a Claude Code plugin or link its `skills/` folders into your Codex skills installation:
+## Install
 
 ```bash
 claude plugin marketplace add devin-thomas/editbay
 claude plugin install editbay@editbay
 ```
 
-The Python tools declare dependencies inline. Run them with `uv run tools/<tool>.py --help`; configure only the engines and providers you intend to use. Copy [the example configuration](config/config.example.json) to your local configuration directory and replace placeholder paths before running remote jobs. No credentials or personal voice assets are included.
+Then ask for the video you want. `video-director` takes the request, writes a brief from your own sentences, and runs the other skills in order.
 
-## The editing loop
+In Codex, link this repository's `skills/` folders into your skills folder. Any other agent can read the same skills from the hosted MCP, which serves the skills and the tools' source as text:
 
-Brief → intake → transcript → rough cut → beat sheet → motion and sound → verification → delivery.
-
-The collection also includes shot grammar (cinematic-grammar), bounded blind critic rounds (film-critic), a rights-gated short-form clip pipeline, reference-to-style, app capture, narration, music-promo patterns, and a retrospective workflow. [Design](docs/DESIGN.md) describes the file contracts. [Provider guidance](docs/PROVIDERS.md) explains local and opt-in paid routes.
-
-[Examples](docs/EXAMPLES.md) explains how to make a neutral first project.
-
-## Release checks
-
-```bash
-python3 scripts/check_public.py --verify-manifest
-python3 scripts/validate.py
-python3 -m unittest discover -s tests
-cd mcp
-npm ci
-npm run check
+```json
+{"mcpServers":{"editbay":{"url":"https://editbay.uppercut-labs.com/mcp"}}}
 ```
 
-Node 24+ is required for the hosted-service checks. Python 3.10+, Git, and the dependencies required by each chosen local tool are separate prerequisites. Successful website/MCP checks do not establish that media rendering, ASR, narration, or GPU workflows work on a particular machine.
+You need [uv](https://docs.astral.sh/uv/), ffmpeg (9 or newer gives lower true peaks), and Node 22 or newer for [HyperFrames](https://github.com/heygen-com/hyperframes), which renders the motion work. It runs on Windows, macOS and Linux. Each tool declares its own dependencies, so `uv run tools/<tool>.py --help` is enough to try one.
+
+## What it does about the usual problems
+
+People who edit with an agent describe the same faults again and again. Each of these has a check that is tested against a planted copy of the fault.
+
+| What goes wrong | What EditBay does |
+| --- | --- |
+| Words are clipped at the cuts, or dead air is left between them | Cuts snap to pauses in the voice's pitch, and every edge is checked on the sound itself, because a transcript completes a clipped word |
+| The picture goes blank or freezes while the voice keeps talking | The whole render is measured, not the first and last frame |
+| One fix breaks something else | A change is rendered alone, and every frame outside it is compared with the version you approved |
+| Text is gone before anyone can read it | Each text's time on screen is measured in the browser and corrected |
+| Captions drift or arrive early | Caption starts are compared with the voice in the finished file |
+| The narration skips or changes a word | Every sentence is transcribed and compared, so a missing "never" is caught and "two hundred dollars" matches $200 |
+| Cuts drift off the beat when the song slows down | Every tempo section of a song gets its own beat grid |
+| A private page or address shows for a few frames | Text is read from the frames at the edges of every covered stretch |
+| You ask for something like a reference, and get neither | The reference is measured first, turned into rules, and proved with a 10 to 15 second piece |
+| "Done" means nobody looked | One command finds the project's files, runs every check they allow, and prints the verdict |
+
+## Skills
+
+| For | Skill |
+| --- | --- |
+| Starting or resuming any video | `video-director` |
+| Getting footage in, synced and looked at | `footage-intake` |
+| A transcript you can cut from | `transcript-reconcile` |
+| Removing retakes, fillers and dead air | `rough-cut` |
+| Your own narration voice from a recording | `voice-clone` |
+| Turning a script into checked narration | `voiceover` |
+| Timing visuals to words and beats | `beat-sheet` |
+| Building graphics, captions and layouts | `motion-build` |
+| Official logos on the word that names them | `branded-logos` |
+| Boards and diagrams that build as you speak | `diagram-build-up` |
+| Screen recordings, stills and clips with their sources | `broll-sourcing` |
+| App, web and game footage | `app-capture` |
+| Desktop footage that has to read on a phone | `mobile-readability` |
+| Music, effects, ducking and loudness | `sound-bed` |
+| Naming shots, moves, lenses and light | `cinematic-grammar` |
+| Checking the rendered file | `render-verify` |
+| A fresh critic, three rounds at most | `film-critic` |
+| Masters, phone copies, captions and a review page | `delivery-pack` |
+| Titled thumbnail options | `thumbnail` |
+| Clips from long footage, on a schedule | `short-form-clip-pipeline` |
+| A style measured from a video you like | `reference-to-style` |
+| Styles ready to use | `style-craft-reel`, `style-edit-talks-back`, `style-music-promo`, `style-music-video` |
+| A pre-rendered story cutscene for a game | `fmv-cutscene` |
+| Putting what a project taught back into the skills | `skill-retro` |
+
+## Set up your machine
+
+Copy [the example configuration](config/config.example.json) to `~/.config/editbay/config.json`. It names your render host, voices, delivery profiles and where finished files go. Credentials stay in your environment, and voices stay in a folder outside every repository. Everything runs locally and free by default; [the provider guide](docs/PROVIDERS.md) lists what each paid service would add.
+
+## Develop
+
+```bash
+python3 scripts/validate.py
+python3 scripts/check_public.py
+bash scripts/run-tests.sh
+cd mcp && npm ci && npm run check
+```
+
+The tests make their own media. Reusable parts live in [Uppercut Labs' kits](https://kits.uppercut-labs.com) as small Python packages, and the tools here call them.
 
 EditBay is licensed under the [Apache License 2.0](LICENSE).

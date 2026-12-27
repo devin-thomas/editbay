@@ -1,6 +1,6 @@
 # Grammar
 
-Rule names refer to the `rules/`, `blueprints/` and `transitions/` folders of HyperFrames' own `hyperframes-animation` skill (install HyperFrames' skills with `npx hyperframes skills update`). "Camera layer" means a wrapper element around the scene: move it, and the content stays put.
+Rule names refer to the `rules/`, `blueprints/` and `transitions/` folders of HyperFrames' own `hyperframes-animation` skill (install HyperFrames' skills with `uv run $EB/tools/hf.py skills update`). "Camera layer" means a wrapper element around the scene: move it, and the content stays put.
 
 ## Mood map (starting sets)
 

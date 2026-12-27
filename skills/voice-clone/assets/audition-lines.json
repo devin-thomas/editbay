@@ -1,0 +1,12 @@
+{
+  "purpose": "Six lines every candidate reads, so only the reference and the settings differ. None of them is in the recording passages.",
+  "seeds": [1101, 2202],
+  "lines": [
+    {"id": "L1", "covers": "plain narration", "text": "Every program starts as a promise. You describe what should happen, the machine does exactly what you wrote, and somewhere between those two things is where most of the interesting problems live."},
+    {"id": "L2", "covers": "technical terms", "text": "The engine is written in C++, while the editor tools use C#. When the two sides disagree about how a structure is laid out in memory, the crash shows up far away from the line that caused it."},
+    {"id": "L3", "covers": "numbers and punctuation", "text": "In 1991, a machine with 16 megabytes of memory felt enormous. Today a single texture can be larger than that; and yet the same three questions still apply: what is loaded, when, and why?"},
+    {"id": "L4", "covers": "names", "text": "Visual Basic inherited an idea that John Kemeny and Thomas Kurtz championed at Dartmouth: programming should be approachable, and you should see the result of a change immediately."},
+    {"id": "L5", "covers": "instructions", "text": "Clone the repository from GitHub, open the settings file, and point the API client at your local server. Then run the tests again, and watch which one fails first."},
+    {"id": "L6", "covers": "a question and emphasis", "text": "So why does this work at all? Because the emulator isn't copying the original hardware. It's pretending, very carefully, one instruction at a time."}
+  ]
+}

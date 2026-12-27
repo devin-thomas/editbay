@@ -1,0 +1,4 @@
+interface:
+  display_name: "FMV Cutscene"
+  short_description: "Make a pre-rendered story cutscene for a game"
+  default_prompt: "Use $editbay:fmv-cutscene to plan this game's cutscene, prove its story on blind viewers, block it in 3D, finish one shot, then finish the film and play it in the game."

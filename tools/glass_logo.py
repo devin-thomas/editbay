@@ -59,7 +59,7 @@ CONFIG (defaults in brackets; units: the icon's half-width is 1, angles in degre
                 Pulses key the same socket; keep the two apart in time.
     bubbles     {"count" [46], "seed" [7]}: bubbles rise through the liquid while it fills, vanish at the surface.
 
-Lessons baked in (Demo Artist trailer, 2026-09-29, Blender 5.2 Cycles on an M5 Max):
+Lessons baked in (music app trailer, 2026-09-29, Blender 5.2 Cycles on Apple silicon macOS):
 - View transform Khronos PBR Neutral: AgX washed the aqua out to a pale mint.
 - The studio HDRI lights diffuse only. In glossy and transmission rays its round light panels mirror in the flat
   glass faces as blown-out discs over the logo (frames 368-488 of the first render; rotating the HDRI only moved
@@ -137,7 +137,7 @@ def num(v, what):
 
 def load_config(a):
     try:
-        with open(a.config) as fh:
+        with open(a.config, encoding="utf-8") as fh:
             cfg = json.load(fh)
     except FileNotFoundError:
         fail(f"config not found: {a.config}")
@@ -558,7 +558,7 @@ def build(cfg):
     area("RimTop", 0.18, (0.8, 2.2, 3.4), 520, color=mix((1, 1, 1), acc, 0.1), size_y=6.0)
     # The sweep is two lights on one path: white lights the logo through the glass (transmission), and a copy seen
     # only in reflections carries an aqua-white tint. A white bar reflected in the thin film reads lavender (the
-    # Demo Artist intro, frames 551-919: a pale violet streak across the face); (0.45, 0.9, 1.0) cancels the film's
+    # trailer intro, frames 551-919: a pale violet streak across the face); (0.45, 0.9, 1.0) cancels the film's
     # tint to a cool white whatever the brand colour.
     sweep = area("Sweep", 0.35, (-5, -4.0, 0.0), 0, size_y=7.0)
     sweep.visible_glossy = False
@@ -650,7 +650,7 @@ def build(cfg):
         t, dur, power = (list(s) + [0.9, 2200][len(s) - 1:]) if isinstance(s, list) else (s, 0.9, 2200)
         t, dur, power = num(t, "sweeps"), num(dur, "sweeps"), num(power, "sweeps")
         # Step the light on and off (CONSTANT): it is off to the side at both ends, so the step is invisible. Keys a
-        # hair apart (t and t + 0.01) round onto one frame and leave BEZIER ramps between sweeps: in the Demo Artist
+        # hair apart (t and t + 0.01) round onto one frame and leave BEZIER ramps between sweeps: in the
         # plates the light faded up over 3 s between two sweeps and sat at full power through the lockup.
         for lt in (sweep, sweep_g):
             K(lt.data, "energy", t, power, interp='CONSTANT'); K(lt.data, "energy", t + dur, 0, interp='CONSTANT')
