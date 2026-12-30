@@ -51,6 +51,9 @@ corrected copy.
 
 ## 3. Package
 
+For a project `editbay` runs, `editbay go` does this step and builds the page of step 4, with what `editbay set` was told
+(`title`, `summary`, `credit`, `platform`, `words`, `thumbs`, `file.vertical`). By hand:
+
 ```bash
 uv run $EB/tools/deliver.py --out deliver/ --slug SLUG --file master=renders/master-4k.mp4 \
   --file review=renders/review.mp4 --file vertical=renders/vertical.mp4 \
@@ -100,7 +103,8 @@ the channel.
 
 ## 5. Hand off and close
 
-Reply with the path to watch, its open command, the review link and what arrived where. Call a smaller copy a preview.
+Before a file goes anywhere by another way than step 4 (a page of your own, a message, an upload), `editbay pass FILE` exits 0
+when these exact bytes passed every check. Reply with the path to watch, its open command, the review link and what arrived where. Call a smaller copy a preview.
 Then run `skill-retro`: `uv run $EB/tools/retro_scan.py .` lists the scripts and lessons this project still holds.
 Read `review/notes.json` before the next round; each note closes with the evidence that answers it or a question back.
 

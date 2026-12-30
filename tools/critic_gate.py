@@ -11,10 +11,11 @@ Usage:
                                               STOP: CAP REACHED with the open blockers (exit 1)
   critic_gate.py qa/critic --status
 
-Opening creates qa/critic/round-N/ and prints it. The render has to have passed verify_report.py on these exact bytes; when no
-report names them, it is run here. The folder gets inputs.json (render, sha256, kind, references), and for each reference
-metrics/reference-K.json beside metrics/frames.json and compare.md: cuts, shot lengths, frozen time, motion, joins between two
-still pictures and repeated layouts, the render and each reference side by side.
+Opening creates qa/critic/round-N/ and prints it. The render has to have passed verify_report.py on these exact bytes; when
+editbay has no record of that, it is run here. The folder gets inputs.json (render, sha256, kind, references), brief.md from
+EDIT.md with the findings of the rounds before, and for each reference metrics/reference-K.json beside metrics/frames.json and
+compare.md: cuts, shot lengths, frozen time, motion, joins between two still pictures and repeated layouts, the render and each
+reference side by side. A round is one that this command opened (tools/records.py): --verdict judges no other.
 
 A promo, showreel, trailer or showcase (--kind promo) is judged against a named reference, so it opens with --reference: the
 question is whether a stranger would put it next to that video. Its findings.md carries a "Side by side" table, and a render
@@ -36,7 +37,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+import records
 from edit_project import read_json, sha256
+from edit_brief import field
 
 HERE = Path(__file__).resolve().parent
 HARD_CAP = 3
@@ -54,13 +57,35 @@ def existing_rounds(root: Path) -> int:
     return max(numbers, default=0)
 
 
+def project_of(root: Path) -> Path:
+    return root.resolve().parents[1]   # <project>/qa/critic
+
+
+def opened(root: Path) -> list[dict]:
+    """The records of the rounds this command opened. A folder it was stopped in, or one made by hand, is no round."""
+    return records.read(project_of(root), "critic-open")
+
+
+def pack(folder: Path, root: Path, kind: str) -> None:
+    """brief.md: what the piece is for, in the brief's fields and the creator's own sentences, and the bar it is held to."""
+    text = (project_of(root) / "EDIT.md").read_text(encoding="utf-8") if (project_of(root) / "EDIT.md").is_file() else ""
+    names = ["Goal", "Audience", "Why it matters to them", "Watched on", "Frame", "Length", "Delivery profile", "Brand", "Reference"]
+    request = project_of(root) / "request.md"
+    lines = [f"# {text.splitlines()[0].removeprefix('# EDIT:').strip() if text else project_of(root).name}", "", f"- Kind: {kind}",
+             *(f"- {n}: {field(text, n)}" for n in names if field(text, n)),
+             f"- Quality bar: {HERE.parent / 'skills' / 'film-critic' / 'references' / 'quality-bar.md'}", ""]
+    if request.is_file():
+        lines += ["## The creator's words", "", *(f"> {line}".rstrip() for line in request.read_text(encoding="utf-8").splitlines()), ""]
+    (folder / "brief.md").write_text("\n".join(lines), encoding="utf-8")
+    for earlier in sorted(root.glob("round-*/findings.md")):
+        if earlier.parent != folder:
+            shutil.copy(earlier, folder / f"{earlier.parent.name}-findings.md")
+
+
 def passed_report(root: Path, render: Path) -> bool:
-    """The render passed verify_report on these bytes: read from its report, or found out now."""
-    digest = sha256(render)
-    for path in root.parent.rglob("report.json"):
-        report = read_json(path, {}) or {}
-        if report.get("sha256") == digest and report.get("verdict") == "PASS":
-            return True
+    """The render passed verify_report on these bytes: editbay has the record, or it is found out now."""
+    if records.passed(sha256(render), project_of(root)):
+        return True
     run = tool("verify_report.py", render)
     if run.returncode:
         print(f"{run.stdout}{run.stderr}\nFix these first: the critic reviews a render that passed every gate.", file=sys.stderr)
@@ -106,26 +131,37 @@ def blockers(text: str, kind: str) -> list[str]:
     if kind == "promo":
         rows = table(text, "Side by side")
         won = lambda who: sum(r.get("better", "").lower().startswith(who) for r in rows)
-        if not rows:
-            found.append("the side-by-side table is empty: compare the render with its reference, moment by moment, and fill it in")
-        elif won("reference") > won("render"):
+        if won("reference") > won("render"):
             lost = [f"{r.get('what', r.get('at', '?'))}: {r.get('why', '')}" for r in rows if r.get("better", "").lower().startswith("reference")]
             found.append(f"loses to its reference {won('reference')} to {won('render')}: " + "; ".join(lost))
     return found
 
 
-def verdict(root: Path, state: dict, used: int) -> int:
-    folder = root / f"round-{used}"
-    findings = folder / "findings.md"
+def verdict(root: Path, state: dict) -> int:
+    rounds = opened(root)
+    if not rounds:
+        print(f"No round here was opened by critic_gate.py. Open one: critic_gate.py {root} --render FILE", file=sys.stderr)
+        return 1
+    used, kind = rounds[-1]["round"], rounds[-1]["kind"]
+    findings = root / f"round-{used}" / "findings.md"
     if not findings.exists():
         print(f"round {used} has no findings.md yet: save the critic's reply to {findings}", file=sys.stderr)
         return 1
-    kind = (read_json(folder / "inputs.json", {}) or {}).get("kind", "explainer")
-    open_list = blockers(findings.read_text(encoding="utf-8"), kind)
-    word = "SHIP" if not open_list else "ONE MORE PASS" if used < state["cap"] else "STOP: CAP REACHED"
+    text = findings.read_text(encoding="utf-8")
+    if kind == "promo" and not table(text, "Side by side"):
+        print("the side-by-side table is empty: the critic compares the render with its reference, moment by moment, and fills it in")
+        return 1
+    judged = next((e for e in records.read(project_of(root), "critic-verdict") if e["round"] == used), None)
+    if judged and judged["findings"] != sha256(findings):
+        print(f"round {used} has its verdict, {judged['verdict']}, and findings.md was changed after it. The next round judges the next render.", file=sys.stderr)
+        return 1
+    open_list = blockers(text, kind)
+    word = "SHIP" if not open_list else "ONE MORE PASS" if len(rounds) < state["cap"] else "STOP: CAP REACHED"
     for row in state["rounds"]:
         if row["round"] == used:
             row.update(verdict=word, blockers=open_list)
+    if not judged:
+        records.add(project_of(root), "critic-verdict", round=used, sha256=rounds[-1]["sha256"], verdict=word, blockers=open_list, findings=sha256(findings))
     print("\n".join([word, *(f"- {b}" for b in open_list)]))
     return int(bool(open_list))
 
@@ -163,13 +199,13 @@ def main() -> int:
             return 1
         state["stop_at"] = new_stop.isoformat(timespec="minutes")
 
-    used, cap, now = max(existing_rounds(root), len(state["rounds"])), state["cap"], datetime.now()
+    used, cap, now = len(opened(root)), state["cap"], datetime.now()
     if args.status:
         save()
         print(json.dumps({"cap": cap, "rounds_used": used, "stop_at": state.get("stop_at"), "now": now.isoformat(timespec="minutes")}))
         return 0
     if args.verdict:
-        code = verdict(root, state, used)
+        code = verdict(root, state)
         save()
         return code
     if state.get("stop_at") and now >= datetime.fromisoformat(state["stop_at"]):
@@ -190,13 +226,15 @@ def main() -> int:
     if not passed_report(root, args.render):
         return 1
 
-    number = used + 1
+    number = existing_rounds(root) + 1
     folder = root / f"round-{number}"
     folder.mkdir()
     compare(folder, args.render, args.reference)
     inputs = {"render": str(args.render.resolve()), "sha256": sha256(args.render), "kind": args.kind, "references": [str(r.resolve()) for r in args.reference]}
     (folder / "inputs.json").write_text(json.dumps(inputs, indent=2) + "\n", encoding="utf-8")
-    state["rounds"].append({"round": number, "opened": now.isoformat(timespec="minutes"), "last": number == cap})
+    pack(folder, root, args.kind)
+    records.add(project_of(root), "critic-open", round=number, **inputs)
+    state["rounds"].append({"round": number, "opened": now.isoformat(timespec="minutes"), "last": used + 1 == cap})
     save()
     print(folder)
     return 0

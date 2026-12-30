@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-config -q \"${CLAUDE_PLUGIN_ROOT}/tools/stop_check.py\" || exit 0",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

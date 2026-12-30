@@ -17,13 +17,14 @@ Usage:
     [--asset cover=PATH] [--asset-name cover=SLUG-cover.jpg] [--title "..."] [--summary "..."] \
     [--disclosure "..."] [--credit "Music: ..."] [--platform youtube --platform tiktok] [--copy copy.json] \
     [--input master=renders/premaster.mp4] [--step "master=ffmpeg ..."]
-  deliver.py --preflight FILE [--profile shorts] [--words W]     measure a file from anywhere before it goes out
+  deliver.py --preflight FILE [--profile shorts] [--words W]     measure a file from anywhere before it goes out; in an editbay
+                                                                 project it exits 1 until the checks passed on these bytes
 
 Each video is measured against its delivery profile (config delivery_profiles: width, height, fps, target_lufs,
 true_peak, max_seconds, max_mb). Loudness, true peak, frame rate, a smaller frame of the same shape and file size are
 corrected into <name>.corrected.<ext> beside the original, which keeps its bytes. A wrong shape or an over-long file
-stops delivery with the command that fixes it. Then every file that no QA report names by sha256 is verified by
-verify_report.py, and a failed gate stops delivery. Without a configured profile a landscape file uses youtube
+stops delivery with the command that fixes it. Then every file whose exact bytes editbay has no check of (tools/records.py) is
+verified by verify_report.py, and a failed gate stops delivery. Without a configured profile a landscape file uses youtube
 (-14 LUFS, -1 dBTP) and a portrait file uses shorts (the same, 180 s).
 
 Captions: SRT and VTT from the verified word timings (breaks at pauses and sentence ends), from a captions.txt with one
@@ -40,6 +41,8 @@ Thumbnails from --thumb-at are frame candidates at the source's own shape; desig
 import argparse, array, difflib, json, math, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
+import edit_project
+import records
 import retro_scan
 from ffpin import FFMPEG
 from share import MB, VIDEO, encode_capped, load_config, place, place_over, probe as ffprobe, sha256
@@ -53,7 +56,8 @@ PREVIEW = re.compile(r"review|preview|proof|draft", re.I)
 QUIET_DB = -55.0
 ROW = 42  # characters in one row of a caption file; a caption has at most two
 DEFAULT_PROFILES = {"youtube": {"target_lufs": -14, "true_peak": -1.0},
-                    "shorts": {"target_lufs": -14, "true_peak": -1.0, "max_seconds": 180}}
+                    "shorts": {"target_lufs": -14, "true_peak": -1.0, "max_seconds": 180},
+                    "as-rendered": {"target_lufs": -14, "true_peak": -1.0}}   # a frame none of the configured profiles has
 # Copy limits are characters. Recheck them against each platform's help pages when a platform rejects a post.
 PLATFORMS = {
     "youtube": {"title_max": 100, "text_max": 5000},
@@ -363,16 +367,13 @@ def again_command(path, name):
 # ---------- verification ----------
 
 def report_for(project, digest):
-    """The newest QA report under <project>/qa that names these exact bytes."""
-    found = []
-    for path in Path(project, "qa").rglob("report.json"):
-        try:
-            text = path.read_text(encoding="utf-8")
-            if digest in text:
-                found.append((path.stat().st_mtime, str(path), json.loads(text)))
-        except (OSError, ValueError):
-            continue
-    return max(found, key=lambda f: f[0])[1:] if found else (None, None)
+    """The report of the newest check of these exact bytes, while it is still the report of that check."""
+    entry = records.last_check(digest, project)
+    try:
+        data = json.loads(Path(entry["report"]).read_text(encoding="utf-8")) if entry else {}
+    except (OSError, ValueError):
+        data = {}
+    return (entry["report"], data) if data.get("sha256") == digest and data.get("verdict") == entry["verdict"] else (None, None)
 
 
 def verify_dir(project, variant):
@@ -506,7 +507,12 @@ def preflight_one(a, cfg):
     print(line)
     for text, command in m["stop"]:
         print(f"fix for {text}:\n  {command}")
-    return 1 if m["stop"] else 0
+    project = edit_project.find_root(path)
+    unchecked = any(os.path.exists(os.path.join(project, x)) for x in edit_project.MARKERS) and not records.passed(sha256(path), project)
+    if unchecked:
+        print(f"This line is the container and the sound. The checks have not passed on these bytes, so the file is not ready to go out:\n  "
+              f"{shell([sys.executable, os.path.join(HERE, 'editbay.py'), 'go', project])}")
+    return 1 if m["stop"] or unchecked else 0
 
 
 def package(a, cfg):
@@ -588,7 +594,7 @@ def package(a, cfg):
     for variant, path in files.items():
         v = videos.get(variant)
         source = v["final"] if v else path
-        dst = os.path.join(a.out, f"{a.slug}-{variant}{os.path.splitext(source)[1]}")
+        dst = os.path.join(a.out, asset_names.get(variant) or f"{a.slug}-{variant}{os.path.splitext(source)[1]}")
         kept = place(source, dst)
         if kept:
             notes.append(f"{variant}: the earlier delivery is kept as {os.path.abspath(kept)}")
@@ -704,6 +710,8 @@ def package(a, cfg):
         manifest.append(item)
     write(os.path.join(a.out, "manifest.json"), json.dumps(manifest, indent=1))
     write(os.path.join(a.out, "DELIVERY.md"), delivery_md(a, manifest, primary, order, copy, a.disclosure or described(voice, "default"), notes + warnings))
+    records.add(project, "deliver", out=os.path.abspath(a.out), files={m["file"]: m["sha256"] for m in manifest},
+                sources=[m["source_sha256"] for m in manifest if m.get("source_sha256")], args=sys.argv[1:])
     print(f"delivered {len(manifest)} files to {os.path.abspath(a.out)}")
     if primary:
         watch = next(m["path"] for m in manifest if m["variant"] == order[0])
@@ -767,7 +775,7 @@ def main():
     ap.add_argument("--file", action="append", default=[], help="variant=path (master, review, vertical, ...)")
     ap.add_argument("--asset", action="append", default=[], help="designed asset variant=path (cover=cover.jpg)")
     ap.add_argument("--asset-name", action="append", default=[], metavar="VARIANT=FILENAME",
-                    help="destination filename for a designed asset; otherwise its source basename is kept")
+                    help="destination filename of a file or a designed asset; without it SLUG-VARIANT.ext, or the asset's own name")
     ap.add_argument("--input", action="append", default=[], metavar="VARIANT=PATH", help="premaster or overlay used")
     ap.add_argument("--step", action="append", default=[], metavar="VARIANT=COMMAND", help="a step run after the render")
     ap.add_argument("--words"); ap.add_argument("--captions")

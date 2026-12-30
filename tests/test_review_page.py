@@ -125,7 +125,7 @@ class ReviewPage(unittest.TestCase):
         raw = (self.review / master["src"]).read_bytes()
         self.assertLess(raw.index(b"moov"), raw.index(b"mdat"), "the index is at the front, so seeking works")
         self.assertIn("playsinline", (self.review / "index.html").read_text(encoding="utf-8"))
-        self.assertEqual(items["overlay"]["status"], "This is a preview, not the master.")
+        self.assertIn("This is a preview, not the master.", items["overlay"]["status"])
         self.assertTrue(cut(items["overlay"])["src"].endswith(".mp4"))
         self.assertTrue(items["overlay"]["downloads"][0]["src"].endswith(".mov"))
 

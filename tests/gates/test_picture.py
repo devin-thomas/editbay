@@ -67,6 +67,18 @@ class PictureGates(unittest.TestCase):
         self.only_fault(clip(DIR / "white.mp4", "drawbox=c=white:t=fill:enable='eq(n,70)'"), "spike", 70 / FPS)
         self.only_fault(clip(DIR / "disc.mp4", "drawbox=x=300:y=120:w=40:h=40:c=white:t=fill:enable='eq(n,70)'"), "spike", 70 / FPS)
 
+    def test_a_small_thing_that_moves_fast_passes_and_a_disc_beside_it_fails(self):
+        # Sharp and 40 px further on every frame, as with a short shutter: at any one place it is on one frame only.
+        mover = "drawbox=x='abs(mod(t*1200,1200)-600)':y=60:w=36:h=36:c=white:t=fill"
+        self.assertEqual({}, self.measure(clip(DIR / "mover.mp4", mover)))
+        self.only_fault(clip(DIR / "both.mp4", f"{mover},drawbox=x=300:y=250:w=40:h=40:c=black:t=fill:enable='eq(n,70)'"), "spike", 70 / FPS)
+
+    def test_a_panel_that_is_blank_for_one_frame_fails(self):
+        dark = "eq=brightness=-0.4:contrast=0.5"
+        self.assertEqual({}, self.measure(clip(DIR / "dark.mp4", dark, cuts=())))
+        blank = clip(DIR / "panel.mp4", f"{dark},drawbox=x=160:y=60:w=400:h=240:c=black:t=fill:enable='eq(n,70)'", cuts=())
+        self.only_fault(blank, "spike", 70 / FPS)
+
     def test_a_planned_flash_passes_and_a_missing_or_late_one_fails(self):
         flash = {"kind": "flash", "at": 70 / FPS, "id": "snare"}
         self.assertEqual({}, self.measure(clip(DIR / "flash.mp4", "drawbox=c=white:t=fill:enable='eq(n,70)'"), flash))

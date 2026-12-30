@@ -16,6 +16,11 @@ Facts of the edit come from the beat sheet, in seconds on the render's clock:
 Ranges: hold, black, fade, blank, silence, flicker (intended one-frame changes), stepped (animated at a low rate on purpose),
 takeover (the face is covered on purpose). Moments: flash, insert, punch (each is checked in the file), seamless (a join
 that must not show). A cue of kind "end-card" is a hold; "cover_face" and a "cover" are takeovers.
+
+An input this search cannot find is named once: "check": {"mix": "audio/master.wav"} in the project's editbay.json
+(`editbay set mix=audio/master.wav` writes it), and every later run has it. Paths are from the project folder.
+"- Picture: rendered" in EDIT.md says that every picture comes out of a game engine or a 3D renderer; without it the picture
+is captured: a screen, an app or a camera is in it.
 """
 from __future__ import annotations
 
@@ -28,11 +33,13 @@ import subprocess
 import sys
 
 import editbay_config
+from records import sha256
 from ffpin import FFPROBE
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 MARKERS = ("EDIT.md", "hf", "beats", "cut", "narration", "script.md")
+INPUTS = ("beats", "hf", "brand", "expected", "captions", "mix", "edl", "grid", "faces", "patterns", "notes", "style")   # what "check" may name
 
 
 def read_json(path, default=None):
@@ -49,14 +56,6 @@ def read_text(path):
             return fh.read()
     except (OSError, TypeError):
         return ""
-
-
-def sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for block in iter(lambda: fh.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def probe(path):
@@ -123,7 +122,12 @@ class Project:
         if not self.own_profiles:
             self.config = {**self.config, "delivery_profiles": read_json(EXAMPLE)["delivery_profiles"]}
         self.brief = read_text(self.path("EDIT.md"))
-        self.given = {k: v for k, v in given.items() if v is not None}
+        kept = {k: self.path(v) for k, v in (self.config.get("check") or {}).items() if k in INPUTS and v}
+        lost = [f"{k}={v}" for k, v in kept.items() if not os.path.exists(v) and given.get(k) is None]
+        if lost:
+            sys.exit(f"editbay.json names inputs that are not there: {', '.join(lost)}. Name the file again: editbay set KEY=PATH")
+        self.given = {**kept, **{k: v for k, v in given.items() if v is not None}}
+        self.rendered = self._field("picture") == "rendered"
         self.beats_path = self.given.get("beats") or self.first("beats/beats.resolved.json", "beats/beats.json")
         self.beats = {**(read_json(self.path("beats", "beats.json"), {}) or {}), **(read_json(self.beats_path, {}) or {})}
         self.profile_name, self.profile, self.profile_how = self._profile(profile)
@@ -182,7 +186,7 @@ class Project:
 
     def _profile(self, name):
         """The delivery profile: the one named (flag, the brief's field, the beat sheet, the brief), else the first of the
-        render's shape."""
+        render's shape. A frame no profile has, such as a square one, is held to its loudness alone."""
         profiles = {k: v for k, v in (self.config.get("delivery_profiles") or {}).items() if isinstance(v, dict)}
 
         def shape(p):
@@ -202,8 +206,11 @@ class Project:
                 sys.exit(f"verify_report: no delivery profile '{field}' in {self.config_path or EXAMPLE}; write one of these in EDIT.md: {', '.join(profiles)}")
             said = named_in(field, same_way) or named_in(self.beats.get("profile"), same_way) or named_in(self.brief, same_way)
             exact = [k for k in same_way if shape(profiles[k]) == (self.info["width"], self.info["height"])]
-            name, how = (said[0], "named in the brief or the beat sheet") if said else ((exact or same_way or [None])[0], "first of this shape in the config")
-        p = profiles.get(name, {})
+            alike = [k for k in same_way if abs(shape(profiles[k])[0] / shape(profiles[k])[1] - self.info["width"] / max(1, self.info["height"])) < 0.01]
+            close = exact or alike or ([] if self.own_profiles else same_way)
+            name, how = (said[0], "named in the brief or the beat sheet") if said else (close[0], "first of this shape in the config") if close else \
+                (None, "no profile has this frame")
+        p = profiles.get(name, {"target_lufs": -14, "true_peak": -1.0})
         if how.startswith("first") and not self.own_profiles:
             # Nobody chose this profile, so it supplies the loudness target; the file's own size and rate stand.
             p, how = {k: v for k, v in p.items() if k in ("target_lufs", "true_peak")}, "loudness from the example config"
@@ -289,7 +296,8 @@ class Project:
         in deliver/manifest.json or names in EDIT.md. A subtitle file lying anywhere else is nobody's captions."""
         if self.timed and "cap-line" in self.html:
             return self.expected_how
-        listed = [self.path("deliver", d.get("file") or "") for d in read_json(self.path("deliver", "manifest.json"), []) or []]
+        listed = [self.path("deliver", d.get("file") or "") for d in read_json(self.path("deliver", "manifest.json"), []) or []
+                  if "captions_from" not in d]   # those deliver.py made from the words of an earlier cut
         named = [self.path(*re.split(r"[/\\\\]", f)) for f in re.findall(r"[\w./\\-]+\.(?:srt|vtt)\b", self.brief, re.I)]
         files = [p for p in dict.fromkeys([*glob.glob(self.path("captions", "*")), *listed, *named])
                  if p.lower().endswith((".srt", ".vtt")) and os.path.isfile(p)]
@@ -320,6 +328,18 @@ class Project:
         said = (shown or rules.get("default") or {}).get("text")
         text = quoted[1] if quoted else brand.get("disclosure") or said
         return re.sub(r"\s+", " ", text).strip() if text else None
+
+    def held_against(self):
+        """A digest of what this render is checked against: a check stands while these are what they were. The creator's notes are not
+        among them, because they ask for another render."""
+        def content(path):
+            size = os.path.getsize(path)
+            return [size, sha256(path) if size < 20_000_000 else os.stat(path).st_mtime_ns]
+        files = {k: v for k, v in {"beats": self.beats_path, "edl": self.edl, "narration": self.narration, "script": self.script, "expected": self.expected_how,
+                                   "grid": self.grid, "mix": self.mix, "brand": self.brand, "captions": self.captions, "faces": self.faces,
+                                   "style": self.style, **{f"patterns {n}": p for n, p in enumerate(self.patterns)}}.items() if v and os.path.isfile(v)}
+        facts = [{k: content(v) for k, v in files.items()}, self.planned, self.profile, self.rendered, self.lock]
+        return hashlib.sha256(json.dumps(facts, sort_keys=True, default=str).encode()).hexdigest()
 
     def found(self):
         """What was found, for the report."""

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["numpy", "uppercut-video-checks>=1.0.0"]
+# dependencies = ["numpy", "uppercut-video-checks>=1.1.2"]
 # ///
 """Prove that a new render changed only what it was meant to change, and put the old frames back where it did not.
 

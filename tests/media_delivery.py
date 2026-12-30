@@ -38,12 +38,17 @@ def size_of(path):
 
 
 def seed_report(project, *files, gates=()):
-    """A passing QA report that names these exact bytes, so delivery packages them without measuring them again."""
+    """A check of these exact bytes on record, so delivery packages them without measuring them again."""
     import hashlib, json
-    qa = Path(project) / "qa" / "seed"
-    qa.mkdir(parents=True, exist_ok=True)
-    (qa / "report.json").write_text(json.dumps({"sha256": [hashlib.sha256(Path(f).read_bytes()).hexdigest() for f in files],
-                                                "gates": list(gates)}), encoding="utf-8")
+    import records
+    failed = [g["gate"] for g in gates if g["status"] == "FAIL"]
+    for f in files:
+        digest = hashlib.sha256(Path(f).read_bytes()).hexdigest()
+        report = Path(project) / "qa" / f"seed-{digest[:8]}" / "report.json"
+        report.parent.mkdir(parents=True, exist_ok=True)
+        verdict = "FAIL" if failed else "PASS"
+        report.write_text(json.dumps({"sha256": digest, "verdict": verdict, "gates": list(gates)}), encoding="utf-8")
+        records.add(project, "check", sha256=digest, verdict=verdict, video=str(f), gates=max(1, len(gates)), failed=failed, report=str(report))
 
 
 def bursts(path, seconds=3, volume_db=-6, bed=False, size="320x180"):

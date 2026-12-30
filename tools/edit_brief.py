@@ -6,11 +6,12 @@
 
 Usage:
   edit_brief.py start EDIT.md [--request request.md] [--title T] [--watched-on phone,desktop] [--frame 1080x1080]
-                [--ceiling 25:00] [--first-draft +60|17:30] [--deliver-by +240|21:00]
+                [--picture rendered] [--ceiling 25:00] [--first-draft +60|17:30] [--deliver-by +240|21:00]
       Reads request.md (the creator's messages, verbatim; add each new message to it) and writes EDIT.md with one row
       per sentence. On an existing EDIT.md it adds a row for every new sentence and keeps everything else.
       --watched-on sets the frame: phone 1080x1920, desktop or tv 1920x1080, feed 1080x1350. Times are minutes from
-      now (+60) or a clock time. Lessons saved by earlier videos (LESSONS.md beside your config) are printed with it.
+      now (+60) or a clock time. --picture rendered: every picture comes out of a game engine or a 3D renderer; without
+      it a screen, an app or a camera is in it. Lessons saved by earlier videos (LESSONS.md beside your config) are printed with it.
   edit_brief.py check EDIT.md [--request request.md] [--finished]
       Exits 1 and prints each fault with its fix: a sentence with no row, a row that names no file, a first deliverable
       that is not first in the build order, an empty field, fewer than three hooks, a frame that does not suit the
@@ -27,6 +28,7 @@ master for another platform already existed. The rows quote him, so the plan can
 import argparse, datetime as dt, hashlib, json, os, re, subprocess, sys
 from pathlib import Path
 
+PICTURES = ("captured", "rendered")
 FRAMES = {"phone": "1080x1920", "desktop": "1920x1080", "tv": "1920x1080", "feed": "1080x1350"}
 MEDIA = {".mp4", ".mov", ".webm", ".mkv", ".gif", ".png", ".jpg", ".jpeg", ".wav", ".mp3", ".flac", ".m4a"}
 PICTURE = {".mp4", ".mov", ".webm", ".mkv", ".gif"}
@@ -51,6 +53,7 @@ its place in the build. A sentence about the audience or the feeling points at t
 - Why it matters to them:
 - Watched on: {watched}
 - Frame: {frame}
+- Picture: {picture}
 - Delivery profile:
 - Length: natural, up to {ceiling}
 - Brand:
@@ -162,7 +165,7 @@ def start(a):
     now = dt.datetime.now()
     frame = f"{a.frame}, the creator's choice" if a.frame else frame_for(a.watched_on)
     ceiling = a.ceiling or ("3:00" if a.watched_on == "phone" else "25:00")
-    brief.write_text(TEMPLATE.format(title=a.title or brief.resolve().parent.name, watched=a.watched_on, frame=frame,
+    brief.write_text(TEMPLATE.format(picture=a.picture, title=a.title or brief.resolve().parent.name, watched=a.watched_on, frame=frame,
                                      rows="\n".join(row(i, s) for i, s in enumerate(said, 1)), ceiling=ceiling,
                                      draft=clock(a.first_draft, now), deliver=clock(a.deliver_by, now)), encoding="utf-8")
     print(f"{brief}: {len(said)} sentences, frame {frame}, first draft by {clock(a.first_draft, now)}")
@@ -214,6 +217,8 @@ def check(a):
     n = len(re.findall(r"^\d+\.[ \t]+\S", hooks.group(1), re.M)) if hooks else 0
     if n < 3:
         faults.append(f"{n} hooks: write three candidates (a claim, a number, a before and after, the viewer's question)")
+    if field(text, "Picture") not in ("", *PICTURES):
+        faults.append(f'"Picture: {field(text, "Picture")}": write {" or ".join(PICTURES)}')
     watched, frame = field(text, "Watched on"), field(text, "Frame")
     if "creator" not in frame:
         for w in filter(None, (w.strip().lower() for w in watched.split(","))):
@@ -285,7 +290,7 @@ def main():
     for p in (s, c):
         p.add_argument("--request")
     s.add_argument("--title"); s.add_argument("--watched-on", default="desktop"); s.add_argument("--frame")
-    s.add_argument("--ceiling"); s.add_argument("--first-draft", default="+60"); s.add_argument("--deliver-by", default="+240")
+    s.add_argument("--picture", choices=PICTURES, default="captured"); s.add_argument("--ceiling"); s.add_argument("--first-draft", default="+60"); s.add_argument("--deliver-by", default="+240")
     c.add_argument("--finished", action="store_true")
     a = ap.parse_args()
     {"start": start, "check": check, "handoff": handoff}[a.cmd](a)

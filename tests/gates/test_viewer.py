@@ -1,4 +1,5 @@
 """Gates that judge what a viewer sees, from the project a render came out of (tools/verify_report.py)."""
+import base64
 import json
 import os
 from pathlib import Path
@@ -8,10 +9,11 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from report_project import WORDS, failing, project, render, start as setUpModule, stop as tearDownModule, verify  # noqa: E402,F401
+from report_project import FPS, WORDS, failing, project, render, start as setUpModule, stop as tearDownModule, verify  # noqa: E402,F401
 from media import srt  # noqa: E402
 
 import edit_project  # noqa: E402
+import shot_text  # noqa: E402
 import verify_report  # noqa: E402
 from test_seams import PAGE, a_font  # noqa: E402
 
@@ -95,23 +97,71 @@ class Stills(unittest.TestCase):
                 self.run_()
 
 
+class Stopped(unittest.TestCase):
+    def test_a_tool_that_stops_leaves_no_earlier_numbers_as_its_own(self):
+        root = project("stale")
+        for name, read in (("frames.json", "frames"), ("av_qa.json", "av")):
+            (root / "qa" / name).write_text(json.dumps({"shots": [], "faults": {}}), encoding="utf-8")
+            run = object.__new__(verify_report.Run)
+            run.__dict__.update(video="v.mp4", out=str(root / "qa"), resting={"file": "now"}, is_3d=False, plan="plan.json", mix=None, expected=None, info={"width": 640},
+                                composition_length=None, profile=dict.fromkeys(("fps", "width", "height", "max_seconds", "max_mb")),
+                                o=SimpleNamespace(size=None, expect_duration=None))
+            with mock.patch.object(verify_report, "run_tool", return_value=(1, "No solution found when resolving script dependencies")):
+                with self.assertRaisesRegex(RuntimeError, "did not finish: No solution found"):
+                    getattr(run, read)
+
+
 class Look(unittest.TestCase):
     def test_a_second_file_is_described_beside_its_report_or_in_qa(self):
         root = project("look-again")
         shots = [{"start": 0.0, "end": 1.5}, {"start": 1.5, "end": 5.0}]
-        run = lambda digest: SimpleNamespace(digest=digest, frames={"shots": shots}, file=lambda n: str(root / "qa" / "final-2" / n), path=lambda *p: str(root.joinpath(*p)))
         first, second = "a" * 64, "b" * 64
         page = root / "qa" / "LOOK.md"
         page.write_text(f"{first[:12]}\n0:00.00 a desk\n0:01.50 a chart\n\n{second[:12]}\n- 0:00.00 a desk, sharper\n", encoding="utf-8")
-        described = lambda digest: verify_report.looked_at(run(digest))
-        self.assertEqual(({1, 2}, {1}, set()), (described(first), described(second), described("c" * 64)))
-        self.assertEqual(["shot 2, 0:01.50-0:05.00, has no line in LOOK.md for this file"], gate("look").check(run(second)).faults)
+        described = lambda digest: shot_text.described(page.read_text(encoding="utf-8"), digest, shots)[0]
+        self.assertEqual(({1: "a desk", 2: "a chart"}, {1: "a desk, sharper"}, {}), (described(first), described(second), described("c" * 64)))
+
+        def look(digest):
+            """What a run on this file finds, with a report folder of its own and no pictures."""
+            run = object.__new__(verify_report.Run)
+            run.__dict__.update(root=str(root), out=str(root / "qa" / "final-2"), digest=digest, frames={"shots": shots}, pictures=[], pages={})
+            return gate("look").check(run).faults
         (root / "qa" / "final-2").mkdir()
-        (root / "qa" / "final-2" / "LOOK.md").write_text(f"{second[:12]}\n0:00.00-0:01.50 a desk\n0:01.60 a chart\n", encoding="utf-8")
-        self.assertEqual({1, 2}, described(second))
+        beside = root / "qa" / "final-2" / "LOOK.md"
+        self.assertEqual(["shot 2, 0:01.50-0:05.00, has no words in LOOK.md"], look(second))
+        self.assertEqual(f"{second[:12]}\n0:01.50-0:05.00\n", beside.read_text(encoding="utf-8"))   # its line, for the words
+        beside.write_text(f"{second[:12]}\n0:00.00-0:01.50 a desk\n0:01.60 a chart\n", encoding="utf-8")
+        self.assertEqual([], look(second))
         page.write_text(f"{second[:12]}\n0:00.00\n0:01.50 ...\n", encoding="utf-8")   # a time with nothing said about it
-        (root / "qa" / "final-2" / "LOOK.md").unlink()
-        self.assertEqual(set(), described(second))
+        beside.unlink()
+        self.assertEqual(2, len(look(second)))
+        beside.write_text(f"{second[:12]}\n0:00.00-0:05.00 a desk, then a chart\n", encoding="utf-8")   # one line for both shots
+        self.assertEqual(2, len(look(second)))
+        self.assertEqual(f"{second[:12]}\n0:00.00-0:01.50 was: a desk, then a chart\n0:01.50-0:05.00\n", beside.read_text(encoding="utf-8"))
+        self.assertEqual(2, len(look(second)))
+        self.assertIn("0:01.50 was: a desk, then a chart\n", beside.read_text(encoding="utf-8"))   # and a second look changes nothing
+
+    def test_the_last_picture_of_a_shot_is_its_own(self):
+        root = project("last-frame")
+        run = object.__new__(verify_report.Run)
+        shots = [{"start": 0.0, "end": 1.5}, {"start": 1.5, "end": 3.0}, {"start": 3.0, "end": 5.0}]   # 1.4667 rounded up was the frame at 1.5
+        run.__dict__.update(video=str(render(root)), out=str(root / "qa"), frames={"shots": shots, "cuts": []}, info={"fps": FPS})
+        verify_report.sheets(run)
+        taken = [base64.b64decode(p) for p in json.loads((root / "qa" / "prints.json").read_text(encoding="utf-8"))]
+        away = lambda a, b: sum(abs(x - y) for x, y in zip(taken[a], taken[b])) / len(taken[a])
+        for shot in (0, 1):
+            self.assertGreater(away(5 * shot + 4, 5 * shot + 5), 5)   # not the first one of the next shot
+
+    def test_a_line_for_part_of_a_shot_is_looked_at_again(self):
+        shots = [{"start": 0.0, "end": 1.5}, {"start": 1.5, "end": 5.0}]
+        said, again = shot_text.described(f"{'a' * 12}\n0:00.00-0:01.50 a desk\n0:03.00-0:05.00 a chart\n", "a" * 64, shots)
+        self.assertEqual(({1: "a desk"}, {2: "a chart"}), (said, again))
+
+    def test_what_is_written_stays_when_lines_are_added(self):
+        shots = [{"start": 0.0, "end": 1.5}, {"start": 1.5, "end": 5.0}, {"start": 5.0, "end": 6.0}]
+        text = f"{'a' * 12}\n0:00.00 a desk\n\n{'b' * 12}\nchecked at 390 px\n0:01.50 a chart\n  its total is right\n\n{'c' * 12}\n0:00.00 a map\n"
+        self.assertEqual(f"{'a' * 12}\n0:00.00 a desk\n\n{'b' * 12}\nchecked at 390 px\n0:00.00-0:01.50 a desk, sharper\n0:01.50 a chart\n  its total is right\n"
+                         f"0:05.00-0:06.00\n\n{'c' * 12}\n0:00.00 a map\n", shot_text.with_rows(text, "b" * 64, shots, {1: "a desk, sharper", 3: ""}))
 
 
 class NoFace(unittest.TestCase):

@@ -33,9 +33,9 @@ accumulating frames shows only there. The review copy is the published picture; 
 uv run $EB/tools/verify_report.py renders/review.mp4
 ```
 
-It finds the composition, words, script, cut list, beat grid, mix, captions, faces, brand, privacy patterns, review notes
+`editbay go` runs it on the project's video, and its verdict is what lets that file on to the critic and the delivery. It finds the composition, words, script, cut list, beat grid, mix, captions, faces, brand, privacy patterns, review notes
 and delivery profile in the project folder, makes what is missing (a transcript of the render, a face map, preview stills),
-runs every gate this video has a part for, and writes `qa/REPORT.md` with the file's sha256 and the editbay version. PASS
+runs every gate this video has a part for, prints a line as each one ends, and writes `qa/REPORT.md` with the file's sha256 and the editbay version. PASS
 comes from this command and covers these exact bytes. Run it again on every new file: a remux, a platform encode and a
 master are new files.
 
@@ -46,29 +46,36 @@ and the check both read it:
 "planned": [{"kind": "hold", "from": 38.0, "to": 42.5}, {"kind": "flash", "at": 4.2, "id": "snare 1"}]
 ```
 
+An input it can't find is named once, `editbay set mix=audio/master.wav`, and every later run has it. A run that was stopped
+goes on where it was, and a change to the brief or the notes measures the picture no second time.
+
 What each gate measures, its thresholds and its usual fixes: [references/gates.md](references/gates.md).
 
-The first run on a file ends in FAIL with the `look` gate open: its next line names the sheets, the `LOOK.md` to write and that
-file's opening line. That is step 3.
+The first run on a file ends in FAIL with the `look` gate open: its next line names the sheets to open and the `LOOK.md` to fill
+in. That is step 3.
 
 **Done when:** `look` is the only gate left, or every other fault it printed is on the repair list for step 4.
 
 ## 3. Look at every shot
 
-Open the sheets the command made in one go: `qa/shots_*.jpg` (each shot from its first frame to its last) and
-`qa/cuts_*.jpg` (five frames around every cut). Then write `qa/LOOK.md`: the first 12 characters of the file's sha256, and one
-line per shot with its time and what the picture shows, in the order of the report's shot table:
+Open the sheets the command names in one go: `qa/shots_*.jpg` (each shot from its first frame to its last) and
+`qa/cuts_*.jpg` (five frames around every cut). `qa/LOOK.md` has a line per shot with its time. Write behind each time what the
+picture shows, so that someone who reads the lines and nothing else knows the video: who or what, where, what moves, the words
+on screen.
 
 ```
 3f9a1c07be42
-0:00.00 title "Ship it" over the desk shot, logo top left, all of it sharp
-0:04.10 the terminal types `npm run build`; the cursor moves in every frame of the strip
+0:00.00-0:04.10 title "Ship it" over the desk shot, logo top left, all of it sharp
+0:04.10-0:09.35 the terminal types `npm run build`; the cursor moves in every frame of the strip
 ```
+
+A line is for one shot: with other times than its shot it counts for nothing. A shot that an earlier render had too comes with the words it had there. A line that opens with `was:` has the words of a shot
+that looked nearly the same: look at it now, correct them and take `was:` off. The command names only the sheets of open shots. `editbay shots` prints the whole list: read that when you need to know what a video shows.
 
 Compare each line with its beat in `beats/BEATS.md`: the right content, moving where it should move, numbers on screen that
 agree with the narration. Read the smallest text at phone width (`contact_sheet.py renders/review.mp4 --at TIMES --width 390`).
 Anything that differs from the plan joins the repair list with its time. Run the command again: the `look` gate passes when every
-shot of this file has its line. One `qa/LOOK.md` can hold several files, each under its own opening line.
+shot has its words, and shots that look different have different ones.
 
 **Done when:** `look` passes.
 

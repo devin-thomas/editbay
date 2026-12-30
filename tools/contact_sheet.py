@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["uppercut-contact-sheet>=1.1.0", "uppercut-av-align>=1.0.0", "numpy"]
+# dependencies = ["uppercut-contact-sheet>=1.1.0", "uppercut-video-checks>=1.1.2", "uppercut-av-align>=1.0.0", "numpy"]
 # ///
 """Labelled contact sheets and cut strips: the cheapest way for an agent (or a person) to *look* at a video.
 
@@ -26,11 +26,14 @@ Usage:
 The grids and strips are drawn by the uppercut-contact-sheet package.
 Writes OUT_01.jpg, OUT_02.jpg, ... (rows x cols per sheet) and prints the paths. OUT defaults to <video>.sheet.
 """
-import argparse, json, os, re, sys
+import argparse, base64, json, os, re, sys
 
-import ffpin  # noqa: F401  (puts the pinned ffmpeg first on PATH, where the package looks for it)
+from PIL import Image
+import uppercut_video_checks as vc
+
+from ffpin import FFMPEG, FFPROBE   # also puts the pinned ffmpeg first on PATH, where the sheet package looks for it
 from output_path import output_path
-from uppercut_contact_sheet import (Tile, Word, frame_times, format_time as label, grab_frame, parse_time, probe_duration, probe_fps,
+from uppercut_contact_sheet import (Tile, Word, frame_times, format_time as label, parse_time, probe_duration, probe_fps,
                                     save_image, save_paged, stack, tiles_from_paths, video_strip)
 
 LOOK = dict(fit="contain", bg="#141414", fg="#ffe600", pad=4)
@@ -49,9 +52,14 @@ def read_words(path):
     return [Word(w[0], w[1], w[2].strip()) for s in d["segments"] for w in s.get("words") or []]
 
 
-def tiles_at(video, moments, fps, last, width):
-    """moments: [(second, caption)]. A moment past the end shows the last frame."""
-    return [Tile(grab_frame(video, min(max(t, 0), last - 1 / fps), width, step=1 / fps), cap) for t, cap in moments]
+def tiles_at(video, moments, width, prints=None):
+    """moments: [(second, caption)]. A moment past the end shows the last frame. prints: a JSON file that gets each picture as
+    24 x 24 cells of colour, by which shot_text.py knows a shot again in another render."""
+    pictures = [Image.fromarray(p) for p in vc.pictures_at(video, [t for t, _ in moments], width, ffmpeg=FFMPEG, ffprobe=FFPROBE)]
+    if prints:
+        with open(prints, "w", encoding="utf-8") as f:
+            json.dump([base64.b64encode(p.convert("RGB").resize((24, 24), Image.Resampling.BOX).tobytes()).decode() for p in pictures], f)
+    return [Tile(p, cap) for p, (_, cap) in zip(pictures, moments)]
 
 
 def grid(tiles, a, cols, title):
@@ -95,10 +103,10 @@ def from_video(a):
     last, fps, name = probe_duration(a.video), probe_fps(a.video), os.path.basename(a.video)
     if a.every or a.count:
         times = frame_times(last, every=a.every, count=a.count, start=a.start, end=a.end)
-        return grid(tiles_at(a.video, [(t, label(t)) for t in times], fps, last, a.width), a, a.cols, name)
+        return grid(tiles_at(a.video, [(t, label(t)) for t in times], a.width), a, a.cols, name)
     if a.at:
         moments = [(t, label(t)) for t in map(parse_time, filter(str.strip, a.at.split(",")))]
-        return grid(tiles_at(a.video, moments, fps, last, a.width), a, a.cols, name)
+        return grid(tiles_at(a.video, moments, a.width, a.prints), a, a.cols, name)
     if a.cuts:
         centers = [c["t"] if isinstance(c, dict) else c for c in read_json(a.cuts)["cuts"]]
     else:
@@ -109,7 +117,7 @@ def from_video(a):
         return strips(a, centers)
     # Five frames around each cut, one cut to a row. A seek lands on the first frame at or after its time: ask just before.
     moments = [(t + (k - 0.1) / fps, f"{label(t)} {k:+d}f") for t in centers for k in (-2, -1, 0, 1, 2)]
-    return grid(tiles_at(a.video, moments, fps, last, a.width), a, 5, name)
+    return grid(tiles_at(a.video, moments, a.width), a, 5, name)
 
 
 def main():
@@ -123,6 +131,7 @@ def main():
     ap.add_argument("--words", help="word array or transcript on this video's clock")
     ap.add_argument("--cols", type=int, default=4); ap.add_argument("--rows", type=int, default=4)
     ap.add_argument("--width", type=int, default=480, help="tile width in px")
+    ap.add_argument("--prints", type=output_path, help="with --at: also write each picture as 24 x 24 cells, base64 in a JSON list")
     ap.add_argument("--start", type=float, default=0); ap.add_argument("--end", type=float)
     a = ap.parse_args()
 

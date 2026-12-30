@@ -32,6 +32,11 @@ request ──> brief ──> intake ──> transcribe ──> cut ──> lock
                                                                                   └── notes ──┘  (revision round)
 ```
 
+`editbay go` (`tools/editbay.py`) walks this loop: it runs the stages that are commands and hands the agent the one that is not.
+Whether a file passed, which critic rounds were opened and what was delivered are records the tools write, by the file's sha256, so
+a new render opens the check and the delivery again and a report typed by hand opens none. The critic is the exception: its SHIP, or
+its last round, ends the rounds, and what the creator asks for afterwards is checked without another one.
+
 Each stage writes files into one project folder, so any stage can be re-entered and any claim checked. The brief is the
 creator's own sentences: each names the file that delivers it, the first deliverable they name is built first, and the run
 ends when every one of those files exists (`tools/edit_brief.py`). A complete rough version reaches the creator by a

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10,<3.14"
-# dependencies = ["uppercut-beat-grid[librosa]>=1.3.0"]
+# dependencies = ["uppercut-beat-grid[librosa]>=1.3.1"]
 # ///
 """Beat grids: detect them, plan them, choose cuts from weighted hits, and check cuts and sounds against the picture.
 

@@ -42,15 +42,14 @@ uv run $EB/tools/critic_gate.py qa/critic --render renders/review.mp4           
 uv run $EB/tools/critic_gate.py qa/critic --render renders/review.mp4 --kind promo --reference refs/a.mp4 # anything meant to impress
 ```
 
-Add `--stop-at 2026-11-28T21:00` when `EDIT.md` gives a stop time. The gate checks that this exact file passed
+`editbay go` runs this for a video made with it, on the file that just passed. Add `--stop-at 2026-11-28T21:00` when `EDIT.md` gives a stop time. The gate checks that this exact file passed
 `verify_report.py` (and runs it when no report names the file), creates `qa/critic/round-N/`, and measures the render and each
 reference into `metrics/` and `compare.md`. When the rounds or the time are used up it says so and exits 1: go to step 4.
 
-Put in the folder:
-
-- `brief.md`: purpose, viewer, call to action, length and sizes, brand, facts file path, the delivery profile's loudness
-  target, and the quality bar in force (default in [references/quality-bar.md](references/quality-bar.md)).
-- For N > 1, every earlier round's `findings.md`, without a word about what you changed: the critic discovers that.
+The gate also writes `brief.md` from `EDIT.md` and the creator's words, and copies the findings of the rounds before. Add to
+`brief.md` what they don't say: the call to action, the facts file path, the loudness target, and any line of the bar the
+brief tightens (default in [references/quality-bar.md](references/quality-bar.md)). Leave out what you changed since the last
+round: the critic discovers that. A round folder made any other way gets no verdict.
 
 **Done when:** the gate opened the folder, and it holds exactly those inputs.
 

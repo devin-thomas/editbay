@@ -27,6 +27,8 @@ review/notes.json gets one entry per comment: {id, round, target, version, time,
 state: open|done, evidence}. Before the next build, set a handled note's state to done with its evidence (it becomes a
 "done" reply on the page, at "reply_at" when set), or give an open one a "question" (it becomes a question reply).
 Edited captions go to review/captions.json, which deliver.py picks up.
+A video is on the page as finished when editbay has a passed check of its exact bytes (tools/records.py). Any other is titled
+"Draft" with what is open, so a first look can go out early and nobody takes it for the finished one.
 The server binds to loopback. To read the page on a phone, put your private network's HTTPS proxy in front of the port
 and pass its host name to --allow-host.
 The package: EDITBAY_REVIEW_PAGE_PACKAGE (a version or a packed .tgz), else 1.5.0 when npm has it, else 1.3.0.
@@ -41,6 +43,8 @@ from pathlib import Path
 from urllib.parse import quote
 
 from uppercut_revisioned_file import write_json
+
+import records
 
 from ffpin import FFMPEG
 from share import MB, VIDEO, encode_capped, place, probe, sha256
@@ -481,6 +485,11 @@ def build(a):
                 item["downloads"] = latest["downloads"]
             if latest["preview"] or entry.get("preview"):
                 item["status"] = "This is a preview, not the master."
+            if kind == "video" and not records.passed(sha256(src), project):
+                seen = records.last_check(sha256(src), project)
+                item["title"] = f"Draft: {title}"
+                item["status"] = item.get("status", "This is a draft.") + " " + (f"{len(seen['failed'])} of {seen['gates']} checks found something: {', '.join(seen['failed'])}."
+                                                                                if seen else "Its checks haven't run yet.")
             replies = replies_for(notes, entry["file"])
             if replies:
                 item["replies"] = replies

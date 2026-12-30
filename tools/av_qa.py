@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["numpy", "uppercut-video-checks>=1.0.0"]
+# dependencies = ["numpy", "uppercut-video-checks>=1.1.2"]
 # ///
 """Objective QA on the encoded file: the defects eyes and ears miss in a quick watch.
 

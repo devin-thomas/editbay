@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.1.0
+
+A command that runs the whole job. `editbay go` does every step that is a command, from the brief to the review page, and hands your agent the one step that isn't, with its instructions. `editbay next` says where a video stands.
+
+- A step is done when the files say so. A check, a critic round and a delivery are recorded by the tools for the exact bytes they saw, so a new render opens the later steps again, and a report written by hand opens none.
+- `editbay pass FILE` exits 0 when those exact bytes passed every check, wherever the copy lies. The review page titles any other video "Draft".
+- In Claude Code the plugin now looks before a turn ends: a video the session put in `deliver/` without a passed check sends the agent back once, with the command to run.
+- Every video has a list of its shots in words. The check writes a line per shot with its time into `LOOK.md`, your agent writes what each one shows, and `editbay shots` prints the list, so any agent can read a video without opening its pictures.
+- A new render keeps the words of every shot that looks the same. A shot that was rendered again and looks nearly the same gets its old words to correct, behind `was:`. The check names only the sheets of open shots.
+- One line pasted at shots that look different fails the check.
+- Cuts between two fast shots are found. A music video with 133 shots counted as 113, so 20 went unmeasured and its pace read too slow.
+- The contact sheets show the last frame of each shot. At 24 and 30 fps many showed the first frame of the next one.
+- An input the checks can't find is named once: `editbay set mix=audio/master.wav`.
+- `verify_report.py` prints a line as each check ends and keeps its result, so a run that was stopped goes on where it was. A change to the brief or the notes no longer measures the picture again.
+- The one-frame and jitter checks no longer take fast motion for a fault. Two music videos filmed inside games went from 1,400 false alarms to none. The full check of a 172-second 4K file went from 8 minutes to a minute and a half on an Apple silicon desktop.
+- `Picture: rendered` in `EDIT.md`: a game engine or a 3D renderer drew every picture, so the frames aren't read for private text. Words you name in `privacy.txt` are still looked for.
+- Song mapping works again on a fresh install: numpy 2.6.0 (December 28) broke the library under it.
+- `critic_gate.py` writes the critic's `brief.md` and copies the earlier findings into the round.
+
+**What to change when you update**
+
+- Critic rounds and reports from before 2.1.0 have no record. `editbay go` checks the file and opens the next round.
+
 ## 2.0.1
 
 - `brand_logos.py --scene` leaves a name that is also an ordinary word alone, as the spoken track does: "Medium" on a board of model sizes no longer gets the Medium.com logo. `--allow medium` marks it where it means the brand.

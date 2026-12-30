@@ -13,6 +13,18 @@ claude plugin install editbay@editbay
 
 Then ask for the video you want. `video-director` takes the request, writes a brief from your own sentences, and runs the other skills in order.
 
+Under it is one command, which your agent runs and you can too:
+
+```bash
+editbay new my-video --request ask.txt --kind explainer
+editbay next my-video     # where it stands, and the one open step
+editbay go my-video       # does the steps that are commands, and stops at the one that isn't
+editbay shots my-video    # what every shot shows, as text
+editbay pass FILE         # did these exact bytes pass every check?
+```
+
+A video is delivered once its checks passed on the file that goes out. In Claude Code, an agent that ends its turn on an unchecked file in `deliver/` is sent back to check it. Outside Claude Code, start it as `uv run tools/editbay.py`.
+
 In Codex, link this repository's `skills/` folders into your skills folder. Any other agent can read the same skills from the hosted MCP, which serves the skills and the tools' source as text:
 
 ```json

@@ -5,12 +5,25 @@ description: Entry point for making or editing a video with editbay. Quotes the 
 
 # Video director
 
+Run every video with one command, from the first minute to the delivery:
+
+```bash
+editbay go
+```
+
+It does each step that is a command (the checks, opening a critic round, the delivery, the review page) and stops at the one
+that is yours, with its instructions. Do that step, run it again, and go on until it prints "The video is out". It makes
+`deliver/` itself: a file copied there by hand is not delivered. `editbay next` says where the video stands and changes
+nothing. A folder it doesn't know yet starts with `editbay new` (step 2). A check can take longer than a shell call may last, so
+start it in the background and read its lines; started again, it goes on where it was. The steps below say how to do yours well.
+
 The request is the plan. Every sentence the creator wrote gets a file that delivers it and a place in the build, and
 the run ends when all of those files exist.
 
-Paths: `$EB` is the editbay root, the folder holding `skills/` and `tools/` (`../..` from this skill's folder). Tools
-run as `uv run $EB/tools/<tool>.py`. Machine facts come from `~/.config/editbay/config.json`. On Windows, or when a
-step runs over ssh, read [references/windows-and-ssh.md](references/windows-and-ssh.md) first.
+Paths: `$EB` is the editbay root, the folder holding `skills/` and `tools/` (`../..` from this skill's folder). `editbay` is
+`uv run $EB/tools/editbay.py` where the shell doesn't know the name. Other tools run as `editbay tool <name>` or
+`uv run $EB/tools/<name>.py`; `editbay tools WORD` finds one. Machine facts come from
+`~/.config/editbay/config.json`. On Windows, or when a step runs over ssh, read [references/windows-and-ssh.md](references/windows-and-ssh.md) first.
 
 ## 1. Start or resume
 
@@ -20,7 +33,7 @@ uv run $EB/tools/version_check.py
 
 It exits 1 when this copy is old: run the update command it prints, and use the newer `$EB` it names for this session.
 
-Resuming a project: read the last entry under `## Rounds` in `EDIT.md`, then `review/notes.json`, before touching
+Resuming a project: run `editbay next`, and read the last entry under `## Rounds` in `EDIT.md`, before touching
 anything. Settled choices stay settled; continue from the open notes. A change to a video the creator has already
 seen goes to step 7.
 
@@ -28,19 +41,19 @@ seen goes to step 7.
 
 ## 2. Write the brief
 
-Save the creator's messages word for word in `request.md`, then:
-
 ```bash
-uv run $EB/tools/edit_brief.py start EDIT.md --title "..." --watched-on phone --first-draft +60 --deliver-by 21:00
+editbay new DIR --kind music|promo|explainer|talk --title "..." --watched-on phone
 ```
 
-It writes one row per sentence. Fill each row with the file (or file and shot) that delivers it and its place in the
-build. The first deliverable the creator names is built first. Methods, assets and tracks they name are rows too: the
+`DIR/request.md` holds the creator's messages word for word (`--request FILE` copies them there). When every picture comes out
+of a game engine or a 3D renderer, add `--picture rendered`. The brief gets one row per sentence. Fill each row with the file
+(or file and shot) that delivers it and its place in the build. The first deliverable the creator names is built first. Methods, assets and tracks they name are rows too: the
 file in that row is made with the thing they named. Then fill the piece, three hooks, and why it matters to the
 viewer ([references/edit-brief.md](references/edit-brief.md)). Where the video is watched sets the aspect. Length is
-natural, under a ceiling. When a new message arrives, add it to `request.md` and run `start` again.
+natural, under a ceiling. When a new message arrives, add it to `request.md` and run `editbay go`: it gives each new
+sentence its row.
 
-**Done when:** `edit_brief.py check EDIT.md` prints PASS.
+**Done when:** `editbay next` shows the brief as done.
 
 ## 3. Gather the inputs
 
@@ -81,13 +94,13 @@ the answer won't change.
 
 - **Renders.** Three full renders is the plan: draft, repaired, final. Check single moments with excerpts, which are
   quick and don't count.
-- **Critic.** `film-critic` runs up to three rounds after render-verify passes. A reproduced defect is fixed; a matter
-  of taste becomes a ready-made choice.
+- **Critic.** `editbay go` opens a `film-critic` round once the checks pass, up to three. A reproduced defect is fixed; a
+  matter of taste becomes a ready-made choice.
 - **Choices.** `HUMAN_QUEUE.md` is a short list of choices prepared to the last step: the two openings are both
   rendered, the post is drafted and loaded, the paid clip has its price beside the free one already in the cut. One
   answer finishes each. Your recommended option is in the build meanwhile.
 
-**Done when:** render-verify passes on the file that will be delivered.
+**Done when:** `editbay next` shows the check and the critic as done for the file that will be delivered.
 
 ## 7. Revision round
 
@@ -100,11 +113,12 @@ version the creator approved.
 
 ## 8. Deliver and close
 
-At the delivery time the creator gets the best complete version. Freeze the master while delivery-pack makes
-its outputs. Then `edit_brief.py check EDIT.md --finished`, and build whatever row it names. Send the folder with one
+At the delivery time the creator gets the best complete version. Name what the delivery needs once
+(`editbay set summary="..." platform=youtube file.vertical=renders/vertical.mp4`) and run `editbay go`: it packages, builds
+the page, and names each row of the brief that has no file yet. Freeze the master while it does. Send the folder with one
 line per sentence of the request: the file, and the moment that answers it. Then run skill-retro.
 
-**Done when:** `check --finished` prints PASS, the creator has the files, and `retro_scan.py` exits 0 for this
+**Done when:** `editbay go` prints "The video is out", the creator has the files, and `retro_scan.py` exits 0 for this
 project.
 
 ## Checklist
@@ -115,4 +129,4 @@ project.
 - [ ] Every input the creator owes has a stand-in in the build
 - [ ] Watchable draft sent by its clock time; cut locked before graphics
 - [ ] A post at every Done when
-- [ ] `edit_brief.py check EDIT.md --finished` prints PASS
+- [ ] `editbay go` prints "The video is out"

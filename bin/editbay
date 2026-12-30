@@ -1,0 +1,3 @@
+#!/bin/sh
+# editbay, the command: tools/editbay.py of this copy.
+exec uv run -q "$(cd "$(dirname "$0")/.." && pwd)/tools/editbay.py" "$@"

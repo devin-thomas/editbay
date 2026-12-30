@@ -176,7 +176,7 @@ class RawTakeToDelivery(unittest.TestCase):
         self.assertEqual(["look"], [g["gate"] for g in report["gates"] if g["status"] == "FAIL"], said)
         self.assertLessEqual({"hyperframes-check", "text", "preview", "av-qa", "loudness", "words", "word-times", "captions", "keep-edges", "cut-lock",
                               "face-clear", "caption-look", "jump-joins", "closing-text", "request", "leak"}, {g["gate"] for g in report["gates"]})
-        shots = [f"0:{s['start']:05.2f} the speaker, with the heading and the captions of the beat sheet" for s in self.json("qa/frames.json")["shots"]]
+        shots = [f"0:{s['start']:05.2f} the speaker, with heading {'abcdefghijklmnopqrstuvwxyz'[i] * 3} of the beat sheet" for i, s in enumerate(self.json("qa/frames.json")["shots"])]
         self.write("qa/LOOK.md", "\n".join([report["sha256"][:12], *shots]) + "\n")
         self.assertRegex(self.eb("verify_report.py", "renders/final.mp4"), r"\nPASS: \d+ of \d+ gates found nothing")
 

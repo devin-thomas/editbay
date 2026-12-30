@@ -48,6 +48,12 @@ class JitterGate(unittest.TestCase):
         sway = "scale=700:394,crop=640:360:'30+12*sin(n/5)+3*sin(n/2.1)':'17+6*cos(n/4)'"
         self.assertEqual(self.check(clip(DIR / "sway.mp4", sway))[0], 0)
 
+    def test_a_part_that_alternates_passes_and_the_whole_picture_fails(self):
+        # The most detailed thing in the shot goes back and forth on its own, as a dancer or a cape does.
+        part = "split[a][b];[b]crop=200:200:200:80,noise=alls=60:all_seed=3[c];[a][c]overlay=x='200+4*mod(n,2)':y=80"
+        self.assertEqual(self.check(clip(DIR / "part.mp4", part, cuts=()))[0], 0)
+        self.assertEqual(self.check(clip(DIR / "all.mp4", f"{part},format=yuv444p,{SHAKE}", cuts=()))[0], 1)
+
     def test_one_stretch_pair_by_pair(self):
         still = "loop=loop=60:size=1:start=10,trim=end_frame=60"
         self.assertEqual(self.check(clip(DIR / "still.mp4", still, cuts=()), 0.5, 1.5)[0], 0)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["numpy", "uppercut-av-align>=1.0.0", "uppercut-video-checks>=1.0.0", "uppercut-caption-groups>=1.1.0"]
+# dependencies = ["numpy", "uppercut-av-align>=1.0.0", "uppercut-video-checks>=1.1.2", "uppercut-caption-groups>=1.1.0"]
 # ///
 """Captions against the voice in the file: does each line arrive with its first word?
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10,<3.14"
-# dependencies = ["librosa>=0.10", "numpy", "scipy", "soundfile", "uppercut-beat-grid[librosa]>=1.3.0"]
+# dependencies = ["librosa>=0.10", "numpy", "scipy", "soundfile", "uppercut-beat-grid[librosa]>=1.3.1"]
 # ///
 """A music bed that ends on an event (an in-app pause, a hard cut): a plain fade into it, a fade after it, or, when the
 creator asks for one, an echo throw.

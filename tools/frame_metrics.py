@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["numpy", "uppercut-video-checks>=1.0.0"]
+# dependencies = ["numpy", "uppercut-video-checks>=1.1.2"]
 # ///
 """Per-frame curves for a video, and the picture faults that only show between frames.
 
@@ -35,11 +35,13 @@ Summary:
 Gates (what each fails on; the thresholds are proven both ways in tests/gates):
   blank       2 s or more with nothing on screen, measured outside the caption band on half-second averages, so moving
               grain or a caption line over an empty background still counts as blank
-  cut-frame   the first frame after a cut has another colour than the second while the picture is the same one: a clip
-              whose grade was not ready (one renderer shipped 138 of 143 cuts like this)
-  spike       one frame that differs from both neighbours while the neighbours match: a flash of white, a stray disc
+  cut-frame   the first frame after a cut has another colour than the second, over most of the picture, while the picture is
+              the same one: a clip whose grade was not ready (one renderer shipped 138 of 143 cuts like this)
+  spike       one frame that holds something neither neighbour has: a flash of white, a stray disc, a panel that is blank, a
+              frame of another shot. Fast motion is told apart by what surrounds it in time and place, so a limb, a sword or
+              a passing car is none of these. A flash that is meant goes in the plan
   stutter     a moving picture that changes under a third as often as the frame rate, at a steady step (a throttled
-              capture), or a single repeated frame inside steady motion
+              capture), or a single repeated frame inside a move
   flash       a planned one-frame event ("flash", "insert", "punch") that is not in the file, or lands on another frame
   seam        a join planned as "seamless" whose step is not the step of the frames either side of it
   hot-pixels  isolated bright pixels that come and go between frames (path-traced and PBR renders)

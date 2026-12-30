@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10,<3.14"
-# dependencies = ["librosa>=0.10", "numpy", "soundfile", "scipy", "uppercut-beat-grid[librosa]>=1.3.0"]
+# dependencies = ["librosa>=0.10", "numpy", "soundfile", "scipy", "uppercut-beat-grid[librosa]>=1.3.1"]
 # ///
 """Map a supplied track for a music-led edit: tempo grid, bars, sections, groove, lyric anchors, per-frame features.
 

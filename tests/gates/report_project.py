@@ -61,7 +61,7 @@ def say(root, video, heard, out="qa"):
 
 
 def look(root, video, times, out="qa"):
-    lines = "".join(f"0:{t:05.2f} a chart pans left\n" for t in times)
+    lines = "".join(f"0:{t:05.2f} the {name} chart pans left\n" for t, name in zip(times, ("first", "second", "wide", "last")))
     (root / out / "LOOK.md").write_text(f"{edit_project.sha256(video)[:12]}\n{lines}", encoding="utf-8")
 
 

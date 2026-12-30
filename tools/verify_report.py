@@ -10,8 +10,10 @@ Usage:
 It writes qa/REPORT.md, qa/report.json and the sheets to look at, and exits 0 on PASS, 1 on FAIL. Each failed gate prints
 the measured fault with its time and the next command. PASS means that every gate below that this video has a part for (a
 voice, captions, a cut list, a beat grid, a composition...) ran on these exact bytes and found nothing; the report carries
-the file's sha256 and the editbay version. Run it again on the same bytes, with the same project and tools, and only the gates
-that failed or read what you wrote since (LOOK.md, the request, the notes) are measured. A transcript, a face map, preview stills and sheets are made when they are missing.
+the file's sha256 and the editbay version, and .editbay/records.jsonl gets the verdict (tools/records.py), which delivery and
+the critic read. Each gate prints a line as it ends and its result is kept at once, so a run that was stopped goes on where it
+was. On the same bytes only what can have changed is measured again: a gate on the picture or the sound alone rests on the file,
+the plan and the tools, the others on the project's files too. A transcript, a face map, preview stills and sheets are made when they are missing.
 
 Where the inputs come from: tools/edit_project.py (print what it finds with `edit_project.py VIDEO`). Planned holds, fades,
 black, quiet and flashes are facts of the edit and live in the beat sheet ("planned"). Any input can be named by hand:
@@ -29,6 +31,7 @@ whose tool is not in tools/ yet starts to count when the file arrives.
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime
 import glob
 import hashlib
@@ -38,6 +41,8 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -45,14 +50,18 @@ from typing import Callable
 
 import closing_text
 import edit_project
+import records
+import shot_text
 import version_check
 from ffpin import FFMPEG
 from edit_project import HERE, ROOT, read_json, read_text, sha256
 from output_path import output_path
+from shot_text import clock
 
 FAULT_LINE = re.compile(r"^(?:- )?(?:FAULT|ERROR|FINDING|FAIL|FLAG|COVERED|LEAK|FIX)\b")
 VERDICT_LINE = re.compile(r"\bMISS$|\bFAIL\b")   # tools that mark the measured line itself
 VOICE_WORDS = 5   # a transcript this long means somebody speaks
+ROWS = 6          # shots or cuts on one sheet
 
 
 def tool_path(name):
@@ -83,16 +92,30 @@ class Result:
     broken: bool = False   # the measurement itself stopped: the next step is to make it run
 
 
+@dataclass
+class Looked:
+    said: dict      # {shot number: what it shows}
+    carried: set    # the shots whose words come from an earlier render
+    similar: dict   # {shot number: the words of a shot of an earlier render that looks nearly like it}
+    pasted: list    # [(shot numbers, the line they share)]
+
+
 class Run(edit_project.Project):
     """The project plus what this run has measured on the file."""
 
     def __init__(self, video, out, options, **given):
         super().__init__(video, **given)
-        self.o, self.out = options, out
+        self.o, self.out, self.pages = options, out, {}
         os.makedirs(out, exist_ok=True)
 
     def file(self, name):
         return os.path.join(self.out, name)
+
+    def fresh(self, name):
+        """The path for a measurement about to be made, without the one before: a tool that stops may not leave that as its result."""
+        if os.path.isfile(self.file(name)):
+            os.remove(self.file(name))
+        return self.file(name)
 
     def write(self, name, data):
         with open(self.file(name), "w", encoding="utf-8") as fh:
@@ -109,13 +132,67 @@ class Run(edit_project.Project):
 
     @cached_property
     def frames(self):
-        """Every picture gate from one decode of the file."""
+        """Every picture gate from one decode of the file, kept for as long as the file, the plan and the tools are the same."""
         gates = "blank,cut-frame,spike,stutter,flash,seam" + (",hot-pixels" if self.is_3d else "")
-        code, text = run_tool("frame_metrics.py", self.video, "--gate", gates, "--plan", self.plan, "--json", self.file("frames.json"))
+        kept, key, now = read_json(self.file("frames.json")), self.file("frames.key"), f"{self.resting['file']} {gates}"
+        if kept and read_text(key) == now:
+            return kept
+        code, text = run_tool("frame_metrics.py", self.video, "--gate", gates, "--plan", self.plan, "--json", self.fresh("frames.json"))
         data = read_json(self.file("frames.json"))
         if data is None or code not in (0, 1):
             raise RuntimeError(f"frame_metrics did not finish: {text[-600:]}")
+        with open(key, "w", encoding="utf-8") as fh:
+            fh.write(now)
         return data
+
+    @cached_property
+    def pictures(self):
+        """The sheets to look at, made once for a file: every shot from its first frame to its last, and five frames around every cut."""
+        last = read_json(self.file("report.json"), {}) or {}
+        same = [t["start"] for t in last.get("shot_table", [])] == [s["start"] for s in self.frames["shots"]]
+        if same and last.get("sha256") == self.digest and last.get("sheets") and all(map(os.path.isfile, last["sheets"])) and self.prints():
+            return last["sheets"]
+        return sheets(self)
+
+    def prints(self):
+        """The print of each shot (shot_text.py), from the pictures of its sheets."""
+        taken, shots = read_json(self.file("prints.json"), []) or [], self.frames["shots"]
+        each = len(taken) // len(shots)
+        if each * len(shots) != len(taken) or each < 3:
+            return []
+        raw = [base64.b64decode(p) for p in taken]
+        return [shot_text.pack([raw[k], raw[k + each // 2], raw[k + each - 1]]) for k in range(0, len(raw), each)]
+
+    @cached_property
+    def looked(self):
+        """What the shots show: their words from LOOK.md, and for a shot that an earlier render had too, the words it had there.
+        LOOK.md gets a line for every other shot, with its time, for the words to come."""
+        shots, pages = self.frames["shots"], list(dict.fromkeys([self.file("LOOK.md"), self.path("qa", "LOOK.md")]))
+        said, similar = {}, {}
+        for page in reversed(pages):
+            found, again = shot_text.described(read_text(page), self.digest, shots)
+            said, similar = said | found, similar | again
+        similar = {i: words for i, words in similar.items() if i not in said}
+        marks, seconds = self.prints() if self.pictures else [], [s["end"] - s["start"] for s in shots]
+        carried = set()
+        if marks:
+            kept = shot_text.Kept(self.path(".editbay", "shots.json"))
+            carried = {i for i in range(1, len(shots) + 1) if i not in said and i not in similar and kept.words(marks[i - 1], seconds[i - 1])}
+            kept.keep([(marks[i - 1], seconds[i - 1], words) for i, words in said.items()])
+            said |= {i: kept.words(marks[i - 1], seconds[i - 1]) for i in carried}
+            near = {i: kept.nearly(marks[i - 1], seconds[i - 1]) for i in range(1, len(shots) + 1) if i not in said and i not in similar}
+            similar |= {i: words for i, words in near.items() if words}
+        rows = {i: said[i] if i in carried else f"{shot_text.WAS} {similar[i]}" if i in similar else "" for i in range(1, len(shots) + 1) if i in carried or i not in said}
+        if rows:
+            text = shot_text.with_rows(read_text(pages[0]), self.digest, shots, rows)
+            with open(pages[0], "w", encoding="utf-8") as fh:
+                fh.write(text)
+        self.pages = {p: sha256(p) for p in pages if os.path.isfile(p)}
+        return Looked(said, carried, similar, shot_text.pasted(said, marks) if marks else [])
+
+    @cached_property
+    def resting(self):
+        return basis(self)
 
     @cached_property
     def av(self):
@@ -137,7 +214,7 @@ class Run(edit_project.Project):
             args += ["--voice", self.planned_words, "--voice-offset", self.voice_offset()]
         if self.mix:
             args += ["--mix", self.mix]
-        code, text = run_tool("av_qa.py", self.video, "--json", self.file("av_qa.json"), *args)
+        code, text = run_tool("av_qa.py", self.video, "--json", self.fresh("av_qa.json"), *args)
         data = read_json(self.file("av_qa.json"))
         if data is None or code not in (0, 1):
             raise RuntimeError(f"av_qa did not finish: {text[-600:]}")
@@ -188,7 +265,7 @@ class Run(edit_project.Project):
         """Somebody speaks in this video: its words, script or cut list say so; else, without a beat grid, the transcript does."""
         if self.expected or self.edl:
             return True
-        if not self.audio or self.grid:
+        if not self.audio or self.grid or (self.config.get("job") or {}).get("kind") == "music":   # a song's words are nobody's script
             return False
         return len(edit_project.words_of(self.heard)) >= VOICE_WORDS
 
@@ -436,10 +513,23 @@ def fix_faces(run):
 
 
 def check_look(run):
-    """qa/LOOK.md says what each shot of this file shows."""
-    seen, shots = looked_at(run), run.frames["shots"]
-    return Result([f"shot {i}, {clock(s['start'])}-{clock(s['end'])}, has no line in LOOK.md for this file" for i, s in enumerate(shots, 1) if i not in seen],
-                  f"LOOK.md describes all {len(shots)} shots", "LOOK.md")
+    """LOOK.md says what each shot of this file shows, in words that fit that shot alone."""
+    look, shots = run.looked, run.frames["shots"]
+    faults = [f"shot {i}, {shot_text.span(s)}, has no words in LOOK.md" for i, s in enumerate(shots, 1) if i not in look.said]
+    faults += [f"shots {', '.join(map(str, numbers))} have the same line and different pictures: \"{line}\"" for numbers, line in look.pasted]
+    return Result(faults, f"all {len(shots)} shots are described" + (f", {len(look.carried)} of them in an earlier render" if look.carried else ""), "LOOK.md")
+
+
+def fix_look(run):
+    """The sheets that show the open shots, and no others."""
+    look, shots = run.looked, len(run.frames["shots"])
+    open_ = sorted({i for i in range(1, shots + 1) if i not in look.said} | {i for numbers, _ in look.pasted for i in numbers})
+    pages = [f"{run.file('shots')}_{p:02d}.jpg" for p in sorted({(i - 1) // ROWS + 1 for i in open_})]
+    pages += [f"{run.file('cuts')}_{p:02d}.jpg" for p in sorted({(cut - 1) // ROWS + 1 for i in open_ for cut in (i - 1, i) if 0 < cut < shots})]
+    named = ", ".join(pages) if len(pages) < len(run.pictures) else f"{run.file('shots')}_*.jpg, {run.file('cuts')}_*.jpg"
+    was = f" ({len(look.similar)} lines open with \"{shot_text.WAS}\" and what the shot showed in an earlier render: correct that and take \"{shot_text.WAS}\" off)" if look.similar else ""
+    return (f"open the sheets ({named}), write on each line of {run.file('LOOK.md')} under {run.digest[:12]} what that shot shows{was}, and run this again: "
+            + command("verify_report.py", run.video))
 
 
 def check_faces(run):
@@ -608,25 +698,37 @@ SHARED = {"av": {"av-qa", "voice", "mix-offset"}, "planned_words": {"voice", "wo
           "heard": {"words", "word-times", "captions"}}
 
 
+# Gates that read the file, the plan, the delivery profile and the privacy patterns, and nothing else of the project.
+ON_THE_FILE = {"av-qa", "loudness", "blank", "cut-frame", "spike", "stutter", "jitter", "hot-pixels", "planned-flashes", "seams", "leak"}
+
+
 def basis(run):
-    """A digest of everything a measurement rests on: the file's bytes, the project's files, the tools and the options."""
+    """Digests of what a measurement rests on. file: the bytes, the plan, the profile, the tools and the options. project: that and
+    every file of the project."""
     aside = {"qa", "review", "deliver", "renders", "node_modules", "snapshots", "__pycache__"}
-    paths = [p for p in [run.config_path, run.brand, run.style, run.faces, *run.patterns, *vars(run.o).values(),
-                         *(os.path.join(HERE, f) for f in os.listdir(HERE) if f.endswith(".py"))] if isinstance(p, str) and os.path.isfile(p)]
+    digest = lambda *parts: hashlib.sha256(json.dumps(parts, default=str).encode()).hexdigest()
+    stats = lambda paths: sorted({(os.path.abspath(p), os.stat(p).st_size, os.stat(p).st_mtime_ns) for p in paths if isinstance(p, str) and os.path.isfile(p)})
+    options = {k: v for k, v in vars(run.o).items() if k != "jobs"}
+    alone = digest(run.digest, sorted((k, str(v)) for k, v in options.items()), run.planned, run.profile, run.mix, run.expected, run.composition_length,
+                   stats([*run.patterns, run.mix, *(os.path.join(HERE, f) for f in os.listdir(HERE) if f.endswith(".py"))]))
+    paths = [run.config_path, run.brand, run.style, run.faces, *options.values()]
     for folder, dirs, files in os.walk(run.root):
         dirs[:] = [d for d in dirs if d not in aside and not d.startswith(".")]
         paths += [os.path.join(folder, f) for f in files]
-    stats = sorted({(os.path.abspath(p), os.stat(p).st_size, os.stat(p).st_mtime_ns) for p in paths})
-    return hashlib.sha256(json.dumps([run.digest, sorted((k, str(v)) for k, v in vars(run.o).items()), stats]).encode()).hexdigest()
+    return {"file": alone, "project": digest(alone, stats(paths), run.held_against())}
+
+
+def rests_on(run, name):
+    return run.resting["file" if name in ON_THE_FILE else "project"]
 
 
 def measured_before(run, gates):
-    """{gate: its row} of the last run when it stood on the same basis, for the gates that passed and whose evidence is there."""
-    last = read_json(run.file("report.json"), {}) or {}
-    if last.get("basis") != run.basis:
-        return {}
+    """{gate: its row} of an earlier run, finished or stopped, for the gates that passed, whose evidence is there, and whose basis
+    has not changed."""
+    rows = [*((read_json(run.file("report.json"), {}) or {}).get("gates") or []), *(read_json(run.file("measured.json"), []) or [])]
     names = {g.name for g in gates} - LIVE
-    return {r["gate"]: r for r in last["gates"] if r["gate"] in names and r["status"] == "PASS" and os.path.exists(run.file(r["evidence"]))}
+    return {r["gate"]: r for r in rows if r["gate"] in names and r["status"] == "PASS" and r.get("basis") == rests_on(run, r["gate"])
+            and os.path.exists(run.file(r["evidence"]))}
 
 
 def leak_step(run):
@@ -707,7 +809,7 @@ GATES = [
     Gate("caption-look", lambda r: r.hf and "cap-line" in r.html, "face_clear.py", check_caption_look,
          lambda r: " && ".join(rebuild(r, "captions", r.captions)) if r.beats_path and (r.captions or "").endswith(".json") else
          edit("put a solid backing under the captions and set them above the face, then render again")(r)),
-    Gate("leak", lambda r: True, "leak_check.py",
+    Gate("leak", lambda r: r.patterns or r.hf or not r.rendered, "leak_check.py",   # a game engine's own picture holds nobody's screen
          call("leak_check.py", lambda r: [r.video, *(x for p in r.patterns for x in ("--patterns", p)), *leak_step(r), "--json", r.file("leak.json")], "leak.json"),
          edit("cover those frames with the command leak_check prints, and check the new file")),
     Gate("end-card", lambda r: (read_json(r.brand, {}) or {}).get("end_card"), "end_card.py",
@@ -715,9 +817,7 @@ GATES = [
          lambda r: command("end_card.py", r.video, variant(r.video, "card"), "--brand", r.brand)),
     Gate("disclosure", lambda r: r.hf and r.disclosure(), "hf.py", check_disclosure, edit("add the line where the brief places it and render again")),
     # the people it is for
-    Gate("look", lambda r: True, "contact_sheet.py", check_look,
-         lambda r: f"open the sheets ({r.file('shots')}_*.jpg, {r.file('cuts')}_*.jpg) and write {r.file('LOOK.md')}: first line {r.digest[:12]}, then a line per "
-                   "shot with its time and what the picture shows, and run this again: " + command("verify_report.py", r.video)),
+    Gate("look", lambda r: True, "contact_sheet.py", check_look, fix_look),
     Gate("request", lambda r: "## The request" in r.brief, "edit_brief.py",
          call("edit_brief.py", lambda r: ["check", r.path("EDIT.md"), *(["--finished"] if os.path.basename(os.path.dirname(r.video)) == "deliver" else [])]),
          edit("do what each open row asks for and name its file in EDIT.md")),
@@ -763,40 +863,29 @@ def applies(gate, run):
 
 
 def sheets(run):
-    """The pictures to look at: every shot from its first frame to its last, and five frames around every cut."""
+    """Makes the pictures of Run.pictures, a shot or a cut to a row."""
     shots, end = run.frames["shots"], 1 / run.info["fps"]
     steps = (0, .25, .5, .75, 1) if len(shots) <= 60 else (0, .5, 1)
-    times = [f"{s['start'] + (s['end'] - end - s['start']) * k:.3f}" for s in shots for k in steps]
+    # A seek lands on the first frame at or after its time: ask just before, or the last frame of a shot is the next shot's first.
+    times = [f"{max(0, s['start'] + (s['end'] - end - s['start']) * k - 0.1 * end):.4f}" for s in shots for k in steps]
     made = []
-    for args in (["--at", ",".join(times), "--cols", len(steps), "--rows", 6, "--width", 320, "--out", run.file("shots")],
-                 ["--cuts", run.file("frames.json"), "--rows", 6, "--width", 320, "--out", run.file("cuts")] if run.frames["cuts"] else None):
+    for args in (["--at", ",".join(times), "--cols", len(steps), "--rows", ROWS, "--width", 320, "--prints", run.fresh("prints.json"), "--out", run.file("shots")],
+                 ["--cuts", run.file("frames.json"), "--rows", ROWS, "--width", 320, "--out", run.file("cuts")] if run.frames["cuts"] else None):
         if args:
             _, text = run_tool("contact_sheet.py", run.video, *args)
             made += [line.strip() for line in text.splitlines() if line.strip().endswith(".jpg")]
     return made
 
 
-def looked_at(run):
-    """The numbers of the shots LOOK.md describes for this very file: beside the report, or in qa/ under the file's own digest."""
-    times = []
-    for path in dict.fromkeys([run.file("LOOK.md"), run.path("qa", "LOOK.md")]):
-        part, _, rest = read_text(path).partition(run.digest[:12])
-        rest = re.split(r"^[0-9a-f]{12}\s*$", rest, maxsplit=1, flags=re.M)[0]   # one LOOK.md may hold several files, each under its digest
-        times += [seconds(m[1]) for m in re.finditer(r"^.{0,12}?\b(\d+:\d\d(?:\.\d+)?)\b.*[^\W\d_]{3}", rest, re.M)]
-    return {i for i, s in enumerate(run.frames["shots"], 1) if any(s["start"] - 0.05 <= t < s["end"] for t in times)}
-
-
-def clock(t):
-    return f"{int(t // 60)}:{t % 60:05.2f}"
-
-
 def write_report(run, rows, pictures, editbay):
     failed = [r for r in rows if r["status"] == "FAIL"]
     verdict = "FAIL" if failed else "PASS"
-    shots, seen = run.frames["shots"], len(looked_at(run))
-    data = {"video": run.video, "sha256": run.digest, "basis": run.basis, "verdict": verdict, "when": datetime.datetime.now().isoformat(timespec="seconds"),
+    shots, look = run.frames["shots"], run.looked
+    table = [{"shot": i, "start": s["start"], "end": s["end"], "shows": look.said.get(i, "")} for i, s in enumerate(shots, 1)]
+    data = {"video": run.video, "sha256": run.digest, "verdict": verdict, "when": datetime.datetime.now().isoformat(timespec="seconds"),
             "editbay": {"version": editbay[0], "commit": editbay[1]}, "project": run.root, "profile": run.profile_name,
-            "inputs": run.found(), "gates": rows, "sheets": pictures, "shots": len(shots), "shots_described": seen}
+            "inputs": run.found(), "gates": rows, "sheets": pictures, "shots": len(shots), "shots_described": len(look.said),
+            "shots_carried": len(look.carried), "shot_table": table}
     run.write("report.json", data)
     lines = [f"# QA report: {os.path.basename(run.video)}", "",
              f"**{verdict}**: " + (f"{len(failed)} of {len(rows)} gates found faults" if failed else f"{len(rows)} gates ran on this file and found nothing"), "",
@@ -806,9 +895,9 @@ def write_report(run, rows, pictures, editbay):
         lines += [f"## {r['gate']}", "", *(f"- {f}" for f in r["faults"][:40]), "", f"Next: `{r['next']}`" if r["next"].startswith("uv ") else f"Next: {r['next']}", ""]
     lines += ["## Gates", "", "| gate | status | measured | evidence |", "|---|---|---|---|",
               *(f"| {r['gate']} | {r['status']} | {(r['faults'][0] if r['faults'] else r['measured']).replace('|', '/')[:200]} | {r['evidence']} |" for r in rows), "",
-              "## Shots to look at", "", f"Sheets: {', '.join(os.path.relpath(p, run.out) for p in pictures)}. "
-              f"LOOK.md describes {seen} of {len(shots)} shots of this file (it opens with `{run.digest[:12]}`).", "",
-              "| shot | from | to |", "|---|---|---|", *(f"| {i} | {clock(s['start'])} | {clock(s['end'])} |" for i, s in enumerate(shots, 1)), ""]
+              "## Shots", "", f"{len(look.said)} of {len(shots)} are described in LOOK.md, {len(look.carried)} of them in the words of an earlier render. "
+              f"Sheets: {', '.join(os.path.relpath(p, run.out) for p in pictures)}.", "",
+              "| shot | from | to | shows |", "|---|---|---|---|", *(f"| {t['shot']} | {clock(t['start'])} | {clock(t['end'])} | {t['shows'].replace('|', '/')} |" for t in table), ""]
     with open(run.file("REPORT.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines))
     return verdict, failed
@@ -846,10 +935,13 @@ def main():
               brand=a.brand, expected=a.expected, captions=a.captions, mix=a.mix, edl=a.edl, grid=a.grid, faces=a.faces, patterns=a.patterns,
               notes=a.notes, style=a.style, black=a.allow_black, freeze=a.allow_freeze, silence=a.allow_silence, face_skip=a.face_skip)
     editbay = version(ROOT)
+    began, clock_time = time.monotonic(), time.time()
+    say = lambda text: print(f"[{clock(time.monotonic() - began)}] {text}", file=sys.stderr, flush=True)
+    say(f"reading every frame of {os.path.basename(run.video)}")
     run.frames   # what the rest builds on, measured before the gates run side by side
     gates = [g for g in GATES if applies(g, run)]
-    run.basis = basis(run)
     before = measured_before(run, gates)
+    say(f"{len(gates)} gates, {len(before)} of them measured before")
     left = {g.name for g in gates} - set(before)
     for shared, readers in SHARED.items():
         if not readers & left or shared == "heard" and not (run.audio and any(g.name == "words" for g in gates)):
@@ -858,17 +950,32 @@ def main():
             getattr(run, shared)   # measured once, before several gates ask for it at the same time
         except RuntimeError:
             pass   # the gate that reads it reports it
+    ended, writing = list(before.values()), threading.Lock()
+
+    def one(gate):
+        if gate.name in before:
+            return before[gate.name]
+        start = time.monotonic()
+        r = measure(gate, run)
+        row = {"gate": gate.name, "status": "FAIL" if r.faults else "PASS", "measured": r.detail, "faults": r.faults,
+               "next": "" if not r.faults else gate.fix(run) if not r.broken else
+               "the tool stopped, not the video. Do what its message says, then: " + command("verify_report.py", run.video),
+               "evidence": r.evidence, "seconds": round(time.monotonic() - start, 1), "basis": rests_on(run, gate.name)}
+        with writing:
+            ended.append(row)
+            run.write("measured.json", ended)
+            say(f"{row['status']} {gate.name}, {row['seconds']:g} s")
+        return row
+
     with ThreadPoolExecutor(max(1, a.jobs)) as pool:
-        results = list(pool.map(lambda g: None if g.name in before else measure(g, run), gates))
-    rows = [before[g.name] if g.name in before else {"gate": g.name, "status": "FAIL" if r.faults else "PASS", "measured": r.detail, "faults": r.faults,
-             "next": "" if not r.faults else g.fix(run) if not r.broken else
-             "the tool stopped, not the video. Do what its message says, then: " + command("verify_report.py", run.video), "evidence": r.evidence} for g, r in zip(gates, results)]
-    last = (read_json(run.file("report.json"), {}) or {}).get("sheets") or [] if before else []
-    pictures = last if last and all(map(os.path.isfile, last)) else sheets(run)
+        rows = list(pool.map(one, gates))
+    pictures = run.pictures
     if not pictures:
         rows.append({"gate": "sheets", "status": "FAIL", "measured": "", "faults": ["the pictures of the shots were not made"],
                      "next": command("contact_sheet.py", run.video, "--every", 1, "--out", run.file("shots")), "evidence": ""})
     verdict, failed = write_report(run, rows, pictures, editbay)
+    records.add(run.root, "check", sha256=run.digest, video=run.video, verdict=verdict, gates=len(rows), failed=[r["gate"] for r in failed],
+                report=run.file("report.json"), began=clock_time, look=run.pages, against=run.held_against(), editbay=editbay[0], options={k: v for k, v in vars(a).items() if v not in (None, False) and k not in ("video", "jobs")})
     for r in rows:
         count = len(r["faults"])
         print(f"{r['status']} {r['gate']:18} " + (f"{count} fault{'s' * (count > 1)}" if count else r["measured"][:140]))
@@ -877,7 +984,7 @@ def main():
         if r["faults"]:
             print(f"  next {r['next']}")
     if before:
-        print(f"{len(before)} gates were measured on these bytes in the run before, with the same project and tools")
+        print(f"{len(before)} gates were measured on these bytes before, with the same plan and tools")
     print(f"look: {', '.join(pictures)}")
     print(f"{verdict}: {len(rows) - len(failed)} of {len(rows)} gates found nothing. Report: {run.file('REPORT.md')}")
     if verdict == "PASS":

@@ -35,7 +35,7 @@ a gate that stops catching its fault turns the suite red: `uv run tests/gates/ru
 | leak | a word of `privacy.txt` or of the config's `privacy_patterns` file, or a private address, readable on any frame | cover those frames with the command it prints |
 | end-card | the last frame is not the brand's card | `end_card.py` lays it on |
 | disclosure | the brief, the brand or a `screen` placement in `narration.json` puts the voice disclosure on screen and the composition does not hold it | add the line where the brief places it |
-| look | a shot of this file with no line in `LOOK.md` | open the sheets, write what each shot shows |
+| look | a shot with no words in `LOOK.md`; one line at several shots whose pictures differ | open the sheets it names, write what each of those shots shows |
 | request | a sentence of the request with no row or file in `EDIT.md` | do it and name its file |
 | review-notes | an open note with no `question` sent back, or one done with no evidence | make the change, then name the file and time that show it |
 | unchanged | a picture or sound that differs from the kept version outside the declared ranges | the `--restore` command it prints |
